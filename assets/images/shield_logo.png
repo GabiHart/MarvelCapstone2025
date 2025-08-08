@@ -1,0 +1,1 @@
+shield_img = Image.open("assets/images/shield_logo.png")

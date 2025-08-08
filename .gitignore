@@ -1,0 +1,10 @@
+.env
+
+*.json
+client_secret*.json
+credentials.json
+token.json
+*.json
+client_secret*.json
+credentials.json
+token.json
