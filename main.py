@@ -1,1866 +1,2130 @@
+"""Complete Marvel Weather App with Character Theme Switcher - FIXED VERSION"""
+
 import customtkinter as ctk
-import tkinter as tk
-from tkinter import ttk, messagebox, filedialog
+from tkinter import font as tkfont
+import random
+from datetime import datetime
+import math
 import requests
-import json
-import os
-from datetime import datetime, timedelta
+from tkinter import messagebox
 import threading
-from PIL import Image, ImageTk, ImageDraw, ImageFilter
-import io
-import hashlib
 import time
-import webbrowser
-from typing import Dict, List, Optional, Tuple
-import matplotlib.pyplot as plt
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
-import matplotlib.patches as patches
-from matplotlib.patches import FancyBboxPatch
-import numpy as np
-import pandas as pd
-import csv
 
-# Configure matplotlib for dark theme
-plt.style.use('dark_background')
+class MarvelColors:
+    """Official Marvel color palette for the application"""
+    # Core Marvel Colors
+    MARVEL_RED = "#ED1D24"
+    MARVEL_DARK_RED = "#B11313"
+    MARVEL_BLACK = "#000000"
+    MARVEL_GOLD = "#FFD700"
+    
+    # Hero Specific Colors
+    IRON_MAN_GOLD = "#FBCA03"
+    IRON_MAN_RED = "#A6111B"
+    IRON_MAN_ARC = "#00D4FF"
+    CAPTAIN_BLUE = "#1B3A6B"
+    CAPTAIN_STAR = "#FFFFFF"
+    THOR_SILVER = "#C0C0C0"
+    THOR_BLUE = "#0066CC"
+    HULK_GREEN = "#5D9C37"
+    HULK_PURPLE = "#663399"
+    SPIDER_RED = "#C8102E"
+    SPIDER_BLUE = "#003DA5"
+    BLACK_WIDOW_RED = "#8B0000"
+    STRANGE_ORANGE = "#FF8C00"
+    STRANGE_PURPLE = "#4B0082"
+    
+    # NEW CHARACTER THEMES
+    LOKI_GREEN = "#2E8B57"
+    LOKI_GOLD = "#DAA520"
+    LOKI_BLACK = "#1C1C1C"
+    LOKI_ACCENT = "#9ACD32"
+    
+    SPIDER_WEB = "#2F4F4F"
+    SPIDER_SUIT_RED = "#DC143C"
+    SPIDER_SUIT_BLUE = "#000080"
+    SPIDER_ACCENT = "#FF4500"
+    
+    STRANGE_MYSTIC_BLUE = "#191970"
+    STRANGE_GOLD_TRIM = "#FFD700"
+    STRANGE_PURPLE_ENERGY = "#8A2BE2"
+    STRANGE_ORANGE_LIGHT = "#FF6347"
+    
+    # Fixed Glassmorphic Colors (removed alpha channel)
+    GLASS_RED = "#ED1D24"
+    GLASS_GOLD = "#FFD700"
+    GLASS_BLUE = "#1B3A6B"
+    GLASS_BLACK = "#000000"
+    GLASS_WHITE = "#FFFFFF"
+    GLASS_ARC = "#00D4FF"
+    
+    # Text Colors
+    TEXT_PRIMARY = "#FFFFFF"
+    TEXT_SECONDARY = "#B8B8B8"
+    TEXT_ACCENT = "#FFD700"
+    TEXT_DANGER = "#ED1D24"
+    TEXT_SUCCESS = "#5D9C37"
+    TEXT_GLOW = "#00D4FF"
 
-# Color schemes
-MARVEL_COLORS = {
-    'primary': '#E53E3E',      # Marvel Red
-    'secondary': '#1A365D',    # Dark Blue
-    'accent': '#FFD700',       # Gold
-    'background': '#0F1419',   # Very Dark Blue
-    'surface': '#1A202C',      # Dark Gray-Blue
-    'text_primary': '#FFFFFF',
-    'text_secondary': '#A0AEC0',
-    'success': '#38A169',
-    'warning': '#DD6B20',
-    'error': '#E53E3E',
-    'glass_blue': '#1B3A6B',   # Removed alpha channel
-    'glass_overlay': '#000000' # For overlay effects
-}
+
+class WeatherHeroMapping:
+    """Advanced weather-to-hero mapping system with power levels"""
+    
+    WEATHER_HERO_MAP = {
+        "Clear": {
+            "hero": "Iron Man",
+            "power_level": 95,
+            "theme_override": "Iron Man",
+            "quote": "Perfect flying weather. All systems optimal.",
+            "color_primary": MarvelColors.IRON_MAN_RED,
+            "color_accent": MarvelColors.IRON_MAN_ARC,
+            "animation": "arc_reactor_pulse"
+        },
+        "Clouds": {
+            "hero": "Loki",
+            "power_level": 85,
+            "theme_override": "Loki",
+            "quote": "Mischief hides in the shadows of clouds.",
+            "color_primary": MarvelColors.LOKI_GREEN,
+            "color_accent": MarvelColors.LOKI_GOLD,
+            "animation": "shadow_flicker"
+        },
+        "Rain": {
+            "hero": "Spiderman",
+            "power_level": 80,
+            "theme_override": "Spiderman",
+            "quote": "Rain makes web-slinging... interesting.",
+            "color_primary": MarvelColors.SPIDER_SUIT_RED,
+            "color_accent": MarvelColors.SPIDER_ACCENT,
+            "animation": "web_shimmer"
+        },
+        "Thunderstorm": {
+            "hero": "Doctor Strange",
+            "power_level": 100,
+            "theme_override": "Doctor Strange",
+            "quote": "The storms of the multiverse converge.",
+            "color_primary": MarvelColors.STRANGE_MYSTIC_BLUE,
+            "color_accent": MarvelColors.STRANGE_ORANGE_LIGHT,
+            "animation": "lightning_flash"
+        },
+        "Snow": {
+            "hero": "Loki",
+            "power_level": 90,
+            "theme_override": "Loki",
+            "quote": "The frost giants would be proud.",
+            "color_primary": MarvelColors.LOKI_GREEN,
+            "color_accent": MarvelColors.TEXT_GLOW,
+            "animation": "frost_sparkle"
+        },
+        "Mist": {
+            "hero": "Doctor Strange",
+            "power_level": 88,
+            "theme_override": "Doctor Strange",
+            "quote": "The veil between dimensions grows thin.",
+            "color_primary": MarvelColors.STRANGE_PURPLE_ENERGY,
+            "color_accent": MarvelColors.STRANGE_GOLD_TRIM,
+            "animation": "mystic_swirl"
+        }
+    }
+    
+    THEMES = {
+        "Iron Man": {
+            "primary": MarvelColors.IRON_MAN_RED,
+            "secondary": MarvelColors.IRON_MAN_GOLD,
+            "accent": MarvelColors.IRON_MAN_ARC,
+            "background": MarvelColors.MARVEL_BLACK,
+            "text_primary": MarvelColors.TEXT_PRIMARY,
+            "text_accent": MarvelColors.IRON_MAN_GOLD,
+            "quote": "I am Iron Man. The suit and I are one.",
+            "symbol": "🤖",
+            "gradient": [MarvelColors.MARVEL_BLACK, MarvelColors.IRON_MAN_RED]
+        },
+        "Loki": {
+            "primary": MarvelColors.LOKI_GREEN,
+            "secondary": MarvelColors.LOKI_GOLD,
+            "accent": MarvelColors.LOKI_ACCENT,
+            "background": MarvelColors.LOKI_BLACK,
+            "text_primary": MarvelColors.TEXT_PRIMARY,
+            "text_accent": MarvelColors.LOKI_GOLD,
+            "quote": "I am Loki of Asgard, and I am burdened with glorious purpose.",
+            "symbol": "🐍",
+            "gradient": [MarvelColors.LOKI_BLACK, MarvelColors.LOKI_GREEN]
+        },
+        "Spiderman": {
+            "primary": MarvelColors.SPIDER_SUIT_RED,
+            "secondary": MarvelColors.SPIDER_SUIT_BLUE,
+            "accent": MarvelColors.SPIDER_ACCENT,
+            "background": MarvelColors.SPIDER_WEB,
+            "text_primary": MarvelColors.TEXT_PRIMARY,
+            "text_accent": MarvelColors.SPIDER_ACCENT,
+            "quote": "With great power comes great responsibility.",
+            "symbol": "🕷️",
+            "gradient": [MarvelColors.SPIDER_WEB, MarvelColors.SPIDER_SUIT_RED]
+        },
+        "Doctor Strange": {
+            "primary": MarvelColors.STRANGE_MYSTIC_BLUE,
+            "secondary": MarvelColors.STRANGE_PURPLE_ENERGY,
+            "accent": MarvelColors.STRANGE_ORANGE_LIGHT,
+            "background": MarvelColors.STRANGE_MYSTIC_BLUE,
+            "text_primary": MarvelColors.TEXT_PRIMARY,
+            "text_accent": MarvelColors.STRANGE_GOLD_TRIM,
+            "quote": "The bill comes due. Always.",
+            "symbol": "🔮",
+            "gradient": [MarvelColors.STRANGE_MYSTIC_BLUE, MarvelColors.STRANGE_PURPLE_ENERGY]
+        }
+    }
+    
+    @classmethod
+    def get_hero_for_weather(cls, condition):
+        """Get hero mapping for weather condition"""
+        try:
+            return cls.WEATHER_HERO_MAP.get(condition, cls.WEATHER_HERO_MAP["Clear"])
+        except Exception:
+            return cls.WEATHER_HERO_MAP["Clear"]
+    
+    @classmethod
+    def should_auto_switch_theme(cls, condition):
+        """Determine if theme should auto-switch based on weather"""
+        try:
+            return cls.WEATHER_HERO_MAP.get(condition, {}).get("theme_override") is not None
+        except Exception:
+            return False
+
 
 class ShieldGlassFrame(ctk.CTkFrame):
-    """Enhanced glass effect frame with proper color handling"""
+    """Advanced glassmorphism frame with S.H.I.E.L.D. styling - FIXED"""
     
     def __init__(self, parent, blur_strength="medium", **kwargs):
-        self.blur_strength = blur_strength
+        super().__init__(parent, **kwargs)
         
-        # Fix color configuration - remove alpha channel and use solid colors
-        glass_color = MARVEL_COLORS['glass_blue']  # Solid color without alpha
-        
-        super().__init__(
-            parent,
-            fg_color=glass_color,
-            bg_color="transparent",
-            corner_radius=15,
-            **kwargs
-        )
-        
-        self.setup_glass_effect()
+        try:
+            # Glassmorphism properties
+            self.blur_strength = blur_strength
+            self.glass_opacity = 0.15 if blur_strength == "light" else 0.25 if blur_strength == "medium" else 0.35
+            
+            # Configure glass effect with FIXED colors (no alpha channel)
+            self.configure(
+                fg_color=self._get_glass_color(),
+                border_width=1,
+                border_color=MarvelColors.TEXT_GLOW,
+                corner_radius=15
+            )
+            
+            # Add inner glow effect
+            self.inner_frame = ctk.CTkFrame(
+                self,
+                fg_color="transparent",
+                border_width=1,
+                border_color=MarvelColors.GLASS_ARC,
+                corner_radius=13
+            )
+            self.inner_frame.pack(fill="both", expand=True, padx=2, pady=2)
+            
+            # Animated border effect
+            self.animate_border()
+            
+        except Exception as e:
+            print(f"Error initializing ShieldGlassFrame: {e}")
+            # Fallback to simple frame
+            self.configure(
+                fg_color=MarvelColors.MARVEL_BLACK,
+                border_width=1,
+                border_color=MarvelColors.TEXT_GLOW,
+                corner_radius=15
+            )
     
-    def setup_glass_effect(self):
-        """Setup glass visual effects"""
-        # Create border effect
-        self.configure(border_width=1, border_color=MARVEL_COLORS['accent'])
-        
     def _get_glass_color(self):
-        """Get appropriate glass color without alpha issues"""
-        return MARVEL_COLORS['glass_blue']
-
-class MissionControlWidget(ShieldGlassFrame):
-    """Advanced 7-day weather analysis with CSV upload and API integration"""
-    
-    def __init__(self, parent, weather_api: 'WeatherAPI'):
-        super().__init__(parent, blur_strength="light")
-        self.weather_api = weather_api
-        self.csv_data = None
-        self.api_data = {}
-        self.setup_ui()
-    
-    def setup_ui(self):
-        """Setup mission control UI"""
-        self.grid_columnconfigure(0, weight=1)
-        
-        # Title
-        title = MarvelLabel(self, text="🎯 MISSION CONTROL - 7 DAY WEATHER INTEL", font_type='marvel_large')
-        title.grid(row=0, column=0, pady=(10, 20), sticky="ew")
-        
-        # Control Panel
-        control_panel = ShieldGlassFrame(self, blur_strength="light")
-        control_panel.grid(row=1, column=0, sticky="ew", padx=10, pady=5)
-        control_panel.grid_columnconfigure((0, 1, 2), weight=1)
-        
-        # CSV Upload Section
-        csv_frame = ctk.CTkFrame(control_panel, fg_color=MARVEL_COLORS['surface'])
-        csv_frame.grid(row=0, column=0, sticky="ew", padx=5, pady=10)
-        
-        MarvelLabel(csv_frame, text="📁 CSV DATA", font_type='marvel_bold').grid(row=0, column=0, pady=5)
-        
-        upload_btn = MarvelButton(csv_frame, text="📂 UPLOAD CSV", command=self.upload_csv)
-        upload_btn.grid(row=1, column=0, pady=5)
-        
-        self.csv_status = MarvelLabel(csv_frame, text="No CSV loaded", font_type='marvel')
-        self.csv_status.grid(row=2, column=0, pady=5)
-        
-        # API Data Section
-        api_frame = ctk.CTkFrame(control_panel, fg_color=MARVEL_COLORS['surface'])
-        api_frame.grid(row=0, column=1, sticky="ew", padx=5, pady=10)
-        
-        MarvelLabel(api_frame, text="🌐 LIVE DATA", font_type='marvel_bold').grid(row=0, column=0, pady=5)
-        
-        self.city1_entry = MarvelEntry(api_frame, placeholder_text="City 1...")
-        self.city1_entry.grid(row=1, column=0, pady=2, padx=5, sticky="ew")
-        
-        self.city2_entry = MarvelEntry(api_frame, placeholder_text="City 2...")
-        self.city2_entry.grid(row=2, column=0, pady=2, padx=5, sticky="ew")
-        
-        fetch_btn = MarvelButton(api_frame, text="🔄 FETCH DATA", command=self.fetch_api_data)
-        fetch_btn.grid(row=3, column=0, pady=5)
-        
-        # Analysis Section
-        analysis_frame = ctk.CTkFrame(control_panel, fg_color=MARVEL_COLORS['surface'])
-        analysis_frame.grid(row=0, column=2, sticky="ew", padx=5, pady=10)
-        
-        MarvelLabel(analysis_frame, text="📊 ANALYSIS", font_type='marvel_bold').grid(row=0, column=0, pady=5)
-        
-        generate_btn = MarvelButton(analysis_frame, text="📈 GENERATE CHART", command=self.generate_chart)
-        generate_btn.grid(row=1, column=0, pady=5)
-        
-        legend_btn = MarvelButton(analysis_frame, text="🏷️ SHOW LEGEND", command=self.show_legend)
-        legend_btn.grid(row=2, column=0, pady=5)
-        
-        export_btn = MarvelButton(analysis_frame, text="💾 EXPORT DATA", command=self.export_data)
-        export_btn.grid(row=3, column=0, pady=5)
-        
-        # Chart Frame
-        self.chart_frame = ctk.CTkFrame(self, fg_color=MARVEL_COLORS['surface'], height=500)
-        self.chart_frame.grid(row=2, column=0, sticky="ew", padx=10, pady=10)
-        self.chart_frame.grid_propagate(False)
-        
-        self.show_mission_placeholder()
-    
-    def show_mission_placeholder(self):
-        """Show mission control placeholder"""
-        for widget in self.chart_frame.winfo_children():
-            widget.destroy()
-        
-        placeholder_frame = ctk.CTkFrame(self.chart_frame, fg_color="transparent")
-        placeholder_frame.place(relx=0.5, rely=0.5, anchor="center")
-        
-        MarvelLabel(
-            placeholder_frame,
-            text="🎯 MISSION CONTROL READY",
-            font_type='marvel_large',
-            text_color=MARVEL_COLORS['accent']
-        ).grid(row=0, column=0, pady=10)
-        
-        instructions = """
-        OPERATIONAL STATUS: STANDBY
-        
-        📁 Upload CSV weather data for analysis
-        🌐 Fetch live data from up to 2 cities
-        📊 Generate comprehensive 7-day weather charts
-        🏷️ View chart legend for data interpretation
-        💾 Export combined analysis data
-        
-        READY FOR MISSION PARAMETERS...
-        """
-        
-        MarvelLabel(
-            placeholder_frame,
-            text=instructions,
-            font_type='marvel',
-            justify="center"
-        ).grid(row=1, column=0)
-    
-    def upload_csv(self):
-        """Upload and process CSV weather data"""
-        file_path = filedialog.askopenfilename(
-            title="Select Weather CSV File",
-            filetypes=[("CSV files", "*.csv"), ("All files", "*.*")]
-        )
-        
-        if not file_path:
-            return
-        
+        """Calculate glass color based on blur strength - FIXED"""
         try:
-            # Read CSV data
-            self.csv_data = pd.read_csv(file_path)
-            
-            # Validate required columns
-            required_columns = ['date', 'temperature']
-            missing_columns = [col for col in required_columns if col not in self.csv_data.columns.str.lower()]
-            
-            if missing_columns:
-                # Try common variations
-                column_mapping = {
-                    'date': ['date', 'day', 'time', 'datetime', 'timestamp'],
-                    'temperature': ['temperature', 'temp', 'celsius', 'fahrenheit']
-                }
-                
-                for req_col, variations in column_mapping.items():
-                    for var in variations:
-                        if var in self.csv_data.columns.str.lower():
-                            self.csv_data.rename(columns={
-                                self.csv_data.columns[self.csv_data.columns.str.lower() == var][0]: req_col
-                            }, inplace=True)
-                            break
-            
-            # Check again after mapping
-            if 'date' not in self.csv_data.columns or 'temperature' not in self.csv_data.columns:
-                messagebox.showerror("CSV Error", 
-                    "CSV must contain 'date' and 'temperature' columns.\n" +
-                    f"Found columns: {', '.join(self.csv_data.columns)}")
-                return
-            
-            # Process dates
-            try:
-                self.csv_data['date'] = pd.to_datetime(self.csv_data['date'])
-            except:
-                messagebox.showerror("Date Error", "Unable to parse dates in CSV file.")
-                return
-            
-            # Sort by date
-            self.csv_data = self.csv_data.sort_values('date')
-            
-            # Update status
-            self.csv_status.configure(
-                text=f"✅ CSV loaded: {len(self.csv_data)} records",
-                text_color=MARVEL_COLORS['success']
-            )
-            
-            messagebox.showinfo("CSV Upload", f"Successfully loaded {len(self.csv_data)} weather records!")
-            
-        except Exception as e:
-            messagebox.showerror("CSV Error", f"Failed to load CSV file:\n{str(e)}")
-            self.csv_status.configure(
-                text="❌ CSV load failed",
-                text_color=MARVEL_COLORS['error']
-            )
-    
-    def fetch_api_data(self):
-        """Fetch 7-day forecast data from API"""
-        city1 = self.city1_entry.get().strip()
-        city2 = self.city2_entry.get().strip()
-        
-        if not city1 and not city2:
-            messagebox.showwarning("Input Required", "Please enter at least one city name!")
-            return
-        
-        if not self.weather_api:
-            messagebox.showerror("API Error", "Weather API not configured!")
-            return
-        
-        # Show loading
-        self.show_loading_mission("Fetching weather intelligence...")
-        
-        def fetch_data():
-            try:
-                self.api_data = {}
-                
-                for city in [city1, city2]:
-                    if city:
-                        try:
-                            # Get 7-day forecast (OpenWeatherMap provides 5 days, we'll extend with current + forecast)
-                            current = self.weather_api.get_current_weather(city)
-                            forecast = self.weather_api.get_forecast(city, days=5)
-                            
-                            # Process forecast data
-                            dates = []
-                            temps = []
-                            
-                            # Add current weather
-                            dates.append(datetime.now())
-                            temps.append(current['main']['temp'])
-                            
-                            # Add forecast data (take one per day)
-                            seen_dates = set()
-                            for item in forecast['list']:
-                                dt = datetime.fromtimestamp(item['dt'])
-                                date_key = dt.strftime('%Y-%m-%d')
-                                
-                                if date_key not in seen_dates and len(dates) < 7:
-                                    dates.append(dt)
-                                    temps.append(item['main']['temp'])
-                                    seen_dates.add(date_key)
-                            
-                            self.api_data[city] = {
-                                'dates': dates,
-                                'temperatures': temps,
-                                'city_info': current
-                            }
-                            
-                        except Exception as e:
-                            print(f"Error fetching data for {city}: {e}")
-                            continue
-                
-                self.root.after(0, lambda: self.on_api_data_loaded())
-                
-            except Exception as e:
-                self.root.after(0, lambda: self.show_api_error(f"API fetch failed: {str(e)}"))
-        
-        threading.Thread(target=fetch_data, daemon=True).start()
-    
-    def on_api_data_loaded(self):
-        """Handle API data loading completion"""
-        if self.api_data:
-            cities = list(self.api_data.keys())
-            message = f"✅ Live data loaded for: {', '.join(cities)}"
-            messagebox.showinfo("API Data", f"Successfully loaded 7-day forecasts for {len(cities)} cities!")
-        else:
-            message = "❌ No API data loaded"
-            messagebox.showerror("API Error", "Failed to load data for any cities!")
-        
-        self.show_mission_placeholder()
-    
-    def show_loading_mission(self, message):
-        """Show loading message for mission control"""
-        for widget in self.chart_frame.winfo_children():
-            widget.destroy()
-        
-        loading_label = MarvelLabel(
-            self.chart_frame,
-            text=f"⚡ {message}",
-            font_type='marvel_large'
-        )
-        loading_label.place(relx=0.5, rely=0.5, anchor="center")
-    
-    def show_api_error(self, error_msg):
-        """Show API error"""
-        for widget in self.chart_frame.winfo_children():
-            widget.destroy()
-        
-        error_label = MarvelLabel(
-            self.chart_frame,
-            text=f"❌ {error_msg}",
-            text_color=MARVEL_COLORS['error'],
-            font_type='marvel'
-        )
-        error_label.place(relx=0.5, rely=0.5, anchor="center")
-    
-    def generate_chart(self):
-        """Generate comprehensive 7-day weather chart"""
-        if not self.csv_data and not self.api_data:
-            messagebox.showwarning("No Data", "Please load CSV data or fetch API data first!")
-            return
-        
-        self.show_loading_mission("Generating advanced weather analysis...")
-        
-        def create_chart():
-            try:
-                # Create figure with Marvel styling
-                fig, ax = plt.subplots(figsize=(12, 8), facecolor=MARVEL_COLORS['background'])
-                ax.set_facecolor(MARVEL_COLORS['surface'])
-                
-                # Plot CSV data if available
-                if self.csv_data is not None:
-                    csv_dates = self.csv_data['date'].dt.strftime('%m/%d')
-                    csv_temps = self.csv_data['temperature']
-                    
-                    ax.plot(csv_dates, csv_temps, 
-                           color='#ccff99', linewidth=3, marker='s', markersize=8,
-                           label='🟩 CSV Temperature', alpha=0.8)
-                
-                # Plot API data if available
-                colors = ['#3399ff', '#ff9933']  # Blue for city 1, Orange for city 2
-                markers = ['o', '^']
-                
-                for i, (city, data) in enumerate(self.api_data.items()):
-                    if i < 2:  # Limit to 2 cities
-                        dates_formatted = [d.strftime('%m/%d') for d in data['dates']]
-                        
-                        symbol = '🟦' if i == 0 else '🟧'
-                        ax.plot(dates_formatted, data['temperatures'],
-                               color=colors[i], linewidth=3, marker=markers[i], markersize=8,
-                               label=f'{symbol} {city} Temperature', alpha=0.9)
-                
-                # Styling
-                ax.set_title('7-DAY WEATHER INTELLIGENCE REPORT', 
-                           color=MARVEL_COLORS['text_primary'], fontsize=16, fontweight='bold', pad=20)
-                ax.set_xlabel('Date', color=MARVEL_COLORS['text_primary'], fontsize=12)
-                ax.set_ylabel('Temperature (°C)', color=MARVEL_COLORS['text_primary'], fontsize=12)
-                
-                # Grid and styling
-                ax.grid(True, alpha=0.3, color=MARVEL_COLORS['text_secondary'])
-                ax.tick_params(colors=MARVEL_COLORS['text_secondary'], rotation=45)
-                
-                # Legend
-                legend = ax.legend(loc='upper right', fancybox=True, shadow=True)
-                legend.get_frame().set_facecolor(MARVEL_COLORS['surface'])
-                legend.get_frame().set_alpha(0.9)
-                
-                for text in legend.get_texts():
-                    text.set_color(MARVEL_COLORS['text_primary'])
-                
-                # Style spines
-                for spine in ax.spines.values():
-                    spine.set_color(MARVEL_COLORS['text_secondary'])
-                
-                # Add temperature alerts (red zones for extreme temps)
-                if self.csv_data is not None:
-                    high_temps = self.csv_data[self.csv_data['temperature'] > 35]
-                    if not high_temps.empty:
-                        for _, row in high_temps.iterrows():
-                            ax.axhline(y=row['temperature'], color='#990000', alpha=0.3, linewidth=2)
-                
-                plt.tight_layout()
-                
-                # Display chart
-                self.root.after(0, lambda: self.display_mission_chart(fig))
-                
-            except Exception as e:
-                self.root.after(0, lambda: self.show_api_error(f"Chart generation failed: {str(e)}"))
-        
-        threading.Thread(target=create_chart, daemon=True).start()
-    
-    def display_mission_chart(self, fig):
-        """Display the generated chart"""
-        for widget in self.chart_frame.winfo_children():
-            widget.destroy()
-        
-        canvas = FigureCanvasTkAgg(fig, master=self.chart_frame)
-        canvas.draw()
-        canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
-    
-    def show_legend(self):
-        """Show chart legend window"""
-        legend_window = ctk.CTkToplevel(self.root)
-        legend_window.title("Chart Icon Legend")
-        legend_window.geometry("400x300")
-        legend_window.configure(fg_color=MARVEL_COLORS['background'])
-        
-        # Make window stay on top
-        legend_window.transient(self.root)
-        legend_window.grab_set()
-        
-        MarvelLabel(legend_window, text="Chart Icon Legend", font_type='marvel_large').pack(pady=20)
-        
-        legend_items = [
-            ("🟦  City 1 Temperature", MARVEL_COLORS['primary']),
-            ("🟧  City 2 Temperature", "#ff9933"),
-            ("🟩  CSV Temperature", "#ccff99"),
-            ("🔴  Temperature Alert Zone", MARVEL_COLORS['error'])
-        ]
-        
-        for text, color in legend_items:
-            label = MarvelLabel(legend_window, text=text, font_type='marvel_bold')
-            label.configure(text_color=color)
-            label.pack(pady=5)
-        
-        # Instructions
-        instructions = """
-        LEGEND GUIDE:
-        • Blue line: Live API data from first city
-        • Orange line: Live API data from second city  
-        • Green line: Historical CSV data
-        • Red zones: Temperature alerts (>35°C)
-        
-        Data points show daily temperature readings
-        over 7-day analysis period.
-        """
-        
-        MarvelLabel(legend_window, text=instructions, font_type='marvel', justify="left").pack(pady=20)
-        
-        close_btn = MarvelButton(legend_window, text="CLOSE", command=legend_window.destroy)
-        close_btn.pack(pady=10)
-    
-    def export_data(self):
-        """Export combined data analysis"""
-        if not self.csv_data and not self.api_data:
-            messagebox.showwarning("No Data", "No data available to export!")
-            return
-        
-        file_path = filedialog.asksaveasfilename(
-            title="Export Weather Analysis",
-            defaultextension=".csv",
-            filetypes=[("CSV files", "*.csv"), ("All files", "*.*")]
-        )
-        
-        if not file_path:
-            return
-        
-        try:
-            export_data = []
-            
-            # Add CSV data if available
-            if self.csv_data is not None:
-                for _, row in self.csv_data.iterrows():
-                    export_data.append({
-                        'Date': row['date'].strftime('%Y-%m-%d'),
-                        'Source': 'CSV',
-                        'City': 'CSV_Data',
-                        'Temperature': row['temperature']
-                    })
-            
-            # Add API data if available
-            for city, data in self.api_data.items():
-                for date, temp in zip(data['dates'], data['temperatures']):
-                    export_data.append({
-                        'Date': date.strftime('%Y-%m-%d'),
-                        'Source': 'API',
-                        'City': city,
-                        'Temperature': temp
-                    })
-            
-            # Create DataFrame and save
-            export_df = pd.DataFrame(export_data)
-            export_df.to_csv(file_path, index=False)
-            
-            messagebox.showinfo("Export Complete", f"Data exported to {file_path}")
-            
-        except Exception as e:
-            messagebox.showerror("Export Error", f"Failed to export data:\n{str(e)}")
-
-class MCUTimelineWidget(ShieldGlassFrame):
-    """MCU Movie Timeline Widget"""
-    
-    def __init__(self, parent):
-        super().__init__(parent, blur_strength="light")
-        self.setup_ui()
-    
-    def setup_ui(self):
-        """Setup MCU timeline UI"""
-        self.grid_columnconfigure(0, weight=1)
-        
-        # Title
-        title = MarvelLabel(self, text="🎬 MCU MOVIE TIMELINE", font_type='marvel_large')
-        title.grid(row=0, column=0, pady=(10, 20), sticky="ew")
-        
-        # Timeline scrollable frame
-        self.timeline_frame = ctk.CTkScrollableFrame(
-            self,
-            fg_color=MARVEL_COLORS['surface'],
-            height=600
-        )
-        self.timeline_frame.grid(row=1, column=0, sticky="ew", padx=10, pady=10)
-        self.timeline_frame.grid_columnconfigure(0, weight=1)
-        
-        self.create_timeline()
-    
-    def create_timeline(self):
-        """Create MCU timeline with phases"""
-        
-        # MCU movie data organized by phases
-        mcu_phases = {
-            "Phase One: The Infinity Saga Begins": [
-                {"title": "Iron Man", "year": 2008, "description": "Tony Stark becomes Iron Man", "color": MARVEL_COLORS['primary']},
-                {"title": "The Incredible Hulk", "year": 2008, "description": "Bruce Banner and the Hulk", "color": "#90EE90"},
-                {"title": "Iron Man 2", "year": 2010, "description": "Return of Tony Stark", "color": MARVEL_COLORS['primary']},
-                {"title": "Thor", "year": 2011, "description": "God of Thunder arrives", "color": "#FFD700"},
-                {"title": "Captain America: The First Avenger", "year": 2011, "description": "The Star-Spangled Man", "color": "#4169E1"},
-                {"title": "The Avengers", "year": 2012, "description": "Earth's Mightiest Heroes assemble", "color": MARVEL_COLORS['accent']}
-            ],
-            "Phase Two: Expanding the Universe": [
-                {"title": "Iron Man 3", "year": 2013, "description": "Tony faces the Mandarin", "color": MARVEL_COLORS['primary']},
-                {"title": "Thor: The Dark World", "year": 2013, "description": "Defending the Nine Realms", "color": "#FFD700"},
-                {"title": "Captain America: The Winter Soldier", "year": 2014, "description": "HYDRA's return", "color": "#4169E1"},
-                {"title": "Guardians of the Galaxy", "year": 2014, "description": "Space adventure begins", "color": "#9370DB"},
-                {"title": "Avengers: Age of Ultron", "year": 2015, "description": "The Age of Ultron", "color": MARVEL_COLORS['error']},
-                {"title": "Ant-Man", "year": 2015, "description": "Go big by going small", "color": "#FF6347"}
-            ],
-            "Phase Three: The Infinity Saga Conclusion": [
-                {"title": "Captain America: Civil War", "year": 2016, "description": "Heroes divided", "color": "#4169E1"},
-                {"title": "Doctor Strange", "year": 2016, "description": "Master of the Mystic Arts", "color": "#20B2AA"},
-                {"title": "Guardians of the Galaxy Vol. 2", "year": 2017, "description": "Family reunion", "color": "#9370DB"},
-                {"title": "Spider-Man: Homecoming", "year": 2017, "description": "Your friendly neighborhood Spider-Man", "color": "#DC143C"},
-                {"title": "Thor: Ragnarok", "year": 2017, "description": "Twilight of the Gods", "color": "#FFD700"},
-                {"title": "Black Panther", "year": 2018, "description": "King of Wakanda", "color": "#8A2BE2"},
-                {"title": "Avengers: Infinity War", "year": 2018, "description": "The Titan's quest begins", "color": "#800080"},
-                {"title": "Ant-Man and the Wasp", "year": 2018, "description": "Partners in crime-fighting", "color": "#FF6347"},
-                {"title": "Captain Marvel", "year": 2019, "description": "Higher, further, faster", "color": "#FFB6C1"},
-                {"title": "Avengers: Endgame", "year": 2019, "description": "The ultimate sacrifice", "color": MARVEL_COLORS['accent']},
-                {"title": "Spider-Man: Far From Home", "year": 2019, "description": "European vacation gone wrong", "color": "#DC143C"}
-            ],
-            "Phase Four: Multiverse Saga": [
-                {"title": "Black Widow", "year": 2021, "description": "Natasha's final mission", "color": "#000000"},
-                {"title": "Shang-Chi and the Legend of the Ten Rings", "year": 2021, "description": "Master of Kung Fu", "color": "#DAA520"},
-                {"title": "Eternals", "year": 2021, "description": "Ancient cosmic beings", "color": "#4682B4"},
-                {"title": "Spider-Man: No Way Home", "year": 2021, "description": "Multiverse unleashed", "color": "#DC143C"},
-                {"title": "Doctor Strange in the Multiverse of Madness", "year": 2022, "description": "Reality is not what it seems", "color": "#20B2AA"},
-                {"title": "Thor: Love and Thunder", "year": 2022, "description": "The God of Thunder returns", "color": "#FFD700"},
-                {"title": "Black Panther: Wakanda Forever", "year": 2022, "description": "Honoring a legacy", "color": "#8A2BE2"}
-            ],
-            "Phase Five & Beyond": [
-                {"title": "Ant-Man and the Wasp: Quantumania", "year": 2023, "description": "Quantum realm adventure", "color": "#FF6347"},
-                {"title": "Guardians of the Galaxy Vol. 3", "year": 2023, "description": "The final chapter", "color": "#9370DB"},
-                {"title": "The Marvels", "year": 2023, "description": "Three heroes, one destiny", "color": "#FFB6C1"},
-                {"title": "Upcoming Movies", "year": 2024, "description": "The adventure continues...", "color": MARVEL_COLORS['accent']}
-            ]
-        }
-        
-        row = 0
-        
-        for phase, movies in mcu_phases.items():
-            # Phase header
-            phase_header = ctk.CTkFrame(self.timeline_frame, fg_color=MARVEL_COLORS['primary'], height=50)
-            phase_header.grid(row=row, column=0, sticky="ew", padx=10, pady=(20, 10))
-            phase_header.grid_propagate(False)
-            
-            phase_label = MarvelLabel(phase_header, text=phase, font_type='marvel_bold')
-            phase_label.place(relx=0.5, rely=0.5, anchor="center")
-            
-            row += 1
-            
-            # Movies in phase
-            for movie in movies:
-                movie_frame = ctk.CTkFrame(self.timeline_frame, fg_color=MARVEL_COLORS['background'])
-                movie_frame.grid(row=row, column=0, sticky="ew", padx=20, pady=5)
-                movie_frame.grid_columnconfigure(1, weight=1)
-                
-                # Year badge
-                year_frame = ctk.CTkFrame(movie_frame, fg_color=movie['color'], width=60)
-                year_frame.grid(row=0, column=0, rowspan=2, padx=10, pady=10, sticky="ns")
-                year_frame.grid_propagate(False)
-                
-                year_label = MarvelLabel(year_frame, text=str(movie['year']), font_type='marvel_bold')
-                year_label.place(relx=0.5, rely=0.5, anchor="center")
-                
-                # Movie title
-                title_label = MarvelLabel(movie_frame, text=movie['title'], font_type='marvel_bold')
-                title_label.grid(row=0, column=1, sticky="w", padx=10, pady=(10, 0))
-                
-                # Description
-                desc_label = MarvelLabel(
-                    movie_frame, 
-                    text=movie['description'], 
-                    font_type='marvel',
-                    text_color=MARVEL_COLORS['text_secondary']
-                )
-                desc_label.grid(row=1, column=1, sticky="w", padx=10, pady=(0, 10))
-                
-                row += 1
-        
-        # Timeline stats
-        stats_frame = ShieldGlassFrame(self.timeline_frame, blur_strength="light")
-        stats_frame.grid(row=row, column=0, sticky="ew", padx=10, pady=20)
-        
-        MarvelLabel(stats_frame, text="📊 MCU STATISTICS", font_type='marvel_bold').grid(row=0, column=0, pady=10)
-        
-        total_movies = sum(len(movies) for movies in mcu_phases.values()) - 1  # Subtract "upcoming"
-        stats_text = f"""
-        Total Released Movies: {total_movies}
-        Phases Completed: 3
-        Years of MCU: 2008 - Present
-        Box Office: $28+ Billion Worldwide
-        
-        The Marvel Cinematic Universe continues to expand
-        with new heroes, stories, and adventures!
-        """
-        
-        MarvelLabel(stats_frame, text=stats_text, font_type='marvel', justify="left").grid(row=1, column=0, padx=10, pady=(0, 10))
-        import customtkinter as ctk
-import tkinter as tk
-from tkinter import ttk, messagebox, filedialog
-import requests
-import json
-import os
-from datetime import datetime, timedelta
-import threading
-from PIL import Image, ImageTk, ImageDraw, ImageFilter
-import io
-import hashlib
-import time
-import webbrowser
-from typing import Dict, List, Optional, Tuple
-import matplotlib.pyplot as plt
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
-import matplotlib.patches as patches
-from matplotlib.patches import FancyBboxPatch
-import numpy as np
-import pandas as pd
-import csv
-
-# Configure matplotlib for dark theme
-plt.style.use('dark_background')
-
-# Color schemes
-MARVEL_COLORS = {
-    'primary': '#E53E3E',      # Marvel Red
-    'secondary': '#1A365D',    # Dark Blue
-    'accent': '#FFD700',       # Gold
-    'background': '#0F1419',   # Very Dark Blue
-    'surface': '#1A202C',      # Dark Gray-Blue
-    'text_primary': '#FFFFFF',
-    'text_secondary': '#A0AEC0',
-    'success': '#38A169',
-    'warning': '#DD6B20',
-    'error': '#E53E3E',
-    'glass_blue': '#1B3A6B',   # Removed alpha channel
-    'glass_overlay': '#000000' # For overlay effects
-}
-
-class FontManager:
-    """Manages font loading and fallback"""
-    
-    def __init__(self):
-        self.fonts = {}
-        self.load_fonts()
-    
-    def load_fonts(self):
-        """Load custom fonts with fallbacks"""
-        try:
-            # Try to load Marvel font
-            marvel_font_path = "Marvel-Regular.ttf"
-            if os.path.exists(marvel_font_path):
-                # Register the font
-                import tkinter.font as tkfont
-                self.fonts['marvel'] = tkfont.Font(family="Marvel", size=12)
-                self.fonts['marvel_bold'] = tkfont.Font(family="Marvel", size=12, weight="bold")
-                self.fonts['marvel_large'] = tkfont.Font(family="Marvel", size=16, weight="bold")
-                self.fonts['marvel_xl'] = tkfont.Font(family="Marvel", size=20, weight="bold")
-                print("Marvel font loaded successfully!")
+            if self.blur_strength == "light":
+                return MarvelColors.GLASS_WHITE
+            elif self.blur_strength == "medium":
+                return MarvelColors.GLASS_BLUE
             else:
-                raise FileNotFoundError("Marvel font not found")
+                return MarvelColors.GLASS_BLACK
+        except Exception:
+            return MarvelColors.MARVEL_BLACK
+    
+    def animate_border(self):
+        """Animate the border with subtle glow effect"""
+        try:
+            colors = [MarvelColors.TEXT_GLOW, MarvelColors.IRON_MAN_ARC, MarvelColors.STRANGE_ORANGE_LIGHT]
+            current_color = random.choice(colors)
+            
+            self.configure(border_color=current_color)
+            # Schedule next animation
+            self.after(3000 + random.randint(0, 2000), self.animate_border)
         except Exception as e:
-            print(f"Could not load Marvel font: {e}")
-            # Fallback fonts
-            import tkinter.font as tkfont
-            self.fonts['marvel'] = tkfont.Font(family="Helvetica", size=12)
-            self.fonts['marvel_bold'] = tkfont.Font(family="Helvetica", size=12, weight="bold")
-            self.fonts['marvel_large'] = tkfont.Font(family="Helvetica", size=16, weight="bold")
-            self.fonts['marvel_xl'] = tkfont.Font(family="Helvetica", size=20, weight="bold")
-    
-    def get_font(self, font_type='marvel'):
-        """Get font with fallback"""
-        return self.fonts.get(font_type, self.fonts['marvel'])
+            print(f"Error in border animation: {e}")
 
-# Global font manager
-font_manager = FontManager()
 
-class ShieldGlassFrame(ctk.CTkFrame):
-    """Enhanced glass effect frame with proper color handling"""
+class ArcReactorButton(ctk.CTkButton):
+    """Advanced Arc Reactor styled button with pulse animation"""
     
-    def __init__(self, parent, blur_strength="medium", **kwargs):
-        self.blur_strength = blur_strength
-        
-        # Fix color configuration - remove alpha channel and use solid colors
-        glass_color = MARVEL_COLORS['glass_blue']  # Solid color without alpha
-        
-        super().__init__(
-            parent,
-            fg_color=glass_color,
-            bg_color="transparent",
-            corner_radius=15,
-            **kwargs
-        )
-        
-        self.setup_glass_effect()
+    def __init__(self, parent, power_level=100, **kwargs):
+        try:
+            self.power_level = max(0, min(100, power_level))  # Clamp between 0-100
+            self.is_pulsing = True
+            self.pulse_intensity = 0.5
+            self.pulse_direction = 1
+            
+            # Calculate colors based on power level
+            self.core_color = self._get_power_color()
+            self.ring_color = MarvelColors.IRON_MAN_GOLD
+            
+            super().__init__(parent, **kwargs)
+            
+            # Configure reactor styling
+            self.configure(
+                fg_color=self.core_color,
+                hover_color=self._brighten_color(self.core_color),
+                text_color=MarvelColors.TEXT_PRIMARY,
+                font=("Arial Black", 12, "bold"),
+                corner_radius=kwargs.get('width', 50) // 2,  # Make it circular
+                border_width=3,
+                border_color=self.ring_color,
+                width=kwargs.get('width', 60),
+                height=kwargs.get('height', 60)
+            )
+            
+            # Start pulse animation
+            self.start_pulse_animation()
+            
+            # Add hover effects
+            self.bind("<Enter>", self.on_hover_enter)
+            self.bind("<Leave>", self.on_hover_leave)
+            
+        except Exception as e:
+            print(f"Error initializing ArcReactorButton: {e}")
+            # Fallback to simple button
+            super().__init__(parent, **kwargs)
     
-    def setup_glass_effect(self):
-        """Setup glass visual effects"""
-        # Create border effect
-        self.configure(border_width=1, border_color=MARVEL_COLORS['accent'])
-        
-    def _get_glass_color(self):
-        """Get appropriate glass color without alpha issues"""
-        return MARVEL_COLORS['glass_blue']
+    def _get_power_color(self):
+        """Get color based on power level"""
+        try:
+            if self.power_level >= 80:
+                return MarvelColors.IRON_MAN_ARC  # Full power - blue
+            elif self.power_level >= 50:
+                return MarvelColors.IRON_MAN_GOLD  # Medium power - gold
+            elif self.power_level >= 20:
+                return MarvelColors.MARVEL_RED  # Low power - red
+            else:
+                return MarvelColors.MARVEL_BLACK  # Critical - black
+        except Exception:
+            return MarvelColors.IRON_MAN_ARC
+    
+    def _brighten_color(self, hex_color):
+        """Brighten a hex color for hover effect"""
+        try:
+            # Simple brightening by adding to RGB values
+            hex_color = hex_color.lstrip('#')
+            rgb = tuple(int(hex_color[i:i+2], 16) for i in (0, 2, 4))
+            brightened = tuple(min(255, c + 30) for c in rgb)
+            return f"#{brightened[0]:02x}{brightened[1]:02x}{brightened[2]:02x}"
+        except Exception:
+            return hex_color
+    
+    def start_pulse_animation(self):
+        """Start the arc reactor pulse animation"""
+        try:
+            if not self.is_pulsing:
+                return
+            
+            # Update pulse intensity
+            self.pulse_intensity += self.pulse_direction * 0.1
+            if self.pulse_intensity >= 1.0:
+                self.pulse_intensity = 1.0
+                self.pulse_direction = -1
+            elif self.pulse_intensity <= 0.3:
+                self.pulse_intensity = 0.3
+                self.pulse_direction = 1
+            
+            # Apply pulse effect by modifying border width
+            border_width = int(3 + (self.pulse_intensity * 2))
+            self.configure(border_width=border_width)
+            
+            # Schedule next pulse
+            pulse_delay = int(100 - (self.power_level * 0.5))  # Higher power = faster pulse
+            self.after(pulse_delay, self.start_pulse_animation)
+        except Exception as e:
+            print(f"Error in pulse animation: {e}")
+    
+    def on_hover_enter(self, event):
+        """Enhanced hover enter effect"""
+        try:
+            self.configure(
+                border_width=5,
+                border_color=MarvelColors.TEXT_GLOW
+            )
+        except Exception as e:
+            print(f"Error in hover enter: {e}")
+    
+    def on_hover_leave(self, event):
+        """Reset hover effect"""
+        try:
+            self.configure(
+                border_width=3,
+                border_color=self.ring_color
+            )
+        except Exception as e:
+            print(f"Error in hover leave: {e}")
+    
+    def update_power_level(self, new_level):
+        """Update the power level and visual effects"""
+        try:
+            self.power_level = max(0, min(100, new_level))
+            self.core_color = self._get_power_color()
+            self.configure(fg_color=self.core_color)
+        except Exception as e:
+            print(f"Error updating power level: {e}")
 
-class MarvelButton(ctk.CTkButton):
-    """Custom Marvel-themed button"""
-    
-    def __init__(self, parent, text="", **kwargs):
-        # Set Marvel styling
-        button_kwargs = {
-            'fg_color': MARVEL_COLORS['primary'],
-            'hover_color': '#C53030',  # Darker red on hover
-            'text_color': MARVEL_COLORS['text_primary'],
-            'font': font_manager.get_font('marvel_bold'),
-            'corner_radius': 10,
-            'border_width': 2,
-            'border_color': MARVEL_COLORS['accent'],
-            **kwargs
-        }
-        
-        super().__init__(parent, text=text, **button_kwargs)
 
-class MarvelEntry(ctk.CTkEntry):
-    """Custom Marvel-themed entry widget"""
+class PowerLevelIndicator(ctk.CTkFrame):
+    """Advanced power level indicator with visual effects"""
     
-    def __init__(self, parent, **kwargs):
-        entry_kwargs = {
-            'fg_color': MARVEL_COLORS['surface'],
-            'text_color': MARVEL_COLORS['text_primary'],
-            'placeholder_text_color': MARVEL_COLORS['text_secondary'],
-            'border_color': MARVEL_COLORS['accent'],
-            'font': font_manager.get_font('marvel'),
-            **kwargs
-        }
-        
-        super().__init__(parent, **entry_kwargs)
-
-class MarvelLabel(ctk.CTkLabel):
-    """Custom Marvel-themed label"""
-    
-    def __init__(self, parent, text="", font_type='marvel', **kwargs):
-        label_kwargs = {
-            'text_color': MARVEL_COLORS['text_primary'],
-            'font': font_manager.get_font(font_type),
-            'bg_color': 'transparent',
-            **kwargs
-        }
-        
-        super().__init__(parent, text=text, **label_kwargs)
-
-class WeatherAPI:
-    """Weather API handler with improved error handling"""
-    
-    def __init__(self, api_key: str):
-        self.api_key = api_key
-        self.base_url = "http://api.openweathermap.org/data/2.5"
-        self.cache = {}
-        self.cache_duration = 300  # 5 minutes
-    
-    def _get_cache_key(self, endpoint: str, params: dict) -> str:
-        """Generate cache key"""
-        param_str = "&".join([f"{k}={v}" for k, v in sorted(params.items())])
-        return hashlib.md5(f"{endpoint}?{param_str}".encode()).hexdigest()
-    
-    def _is_cache_valid(self, cache_entry: dict) -> bool:
-        """Check if cache entry is still valid"""
-        return time.time() - cache_entry['timestamp'] < self.cache_duration
-    
-    def _make_request(self, endpoint: str, params: dict) -> dict:
-        """Make API request with caching"""
-        cache_key = self._get_cache_key(endpoint, params)
-        
-        # Check cache first
-        if cache_key in self.cache and self._is_cache_valid(self.cache[cache_key]):
-            return self.cache[cache_key]['data']
-        
-        # Add API key to params
-        params['appid'] = self.api_key
+    def __init__(self, parent, power_level=100, hero_name="Iron Man", **kwargs):
+        super().__init__(parent, **kwargs)
         
         try:
-            response = requests.get(f"{self.base_url}/{endpoint}", params=params, timeout=10)
-            response.raise_for_status()
+            self.power_level = max(0, min(100, power_level))
+            self.hero_name = hero_name
+            self.max_bars = 10
             
-            data = response.json()
+            self.configure(
+                fg_color="transparent",
+                width=200,
+                height=30
+            )
             
-            # Cache the response
-            self.cache[cache_key] = {
-                'data': data,
-                'timestamp': time.time()
-            }
+            # Create power bars
+            self.power_bars = []
+            self.create_power_display()
             
-            return data
+            # Start animation
+            self.animate_power_bars()
             
-        except requests.exceptions.RequestException as e:
-            raise Exception(f"Weather API request failed: {str(e)}")
-        except json.JSONDecodeError as e:
-            raise Exception(f"Invalid JSON response: {str(e)}")
+        except Exception as e:
+            print(f"Error initializing PowerLevelIndicator: {e}")
     
-    def get_current_weather(self, city: str) -> dict:
-        """Get current weather for a city"""
-        params = {'q': city, 'units': 'metric'}
-        return self._make_request('weather', params)
+    def create_power_display(self):
+        """Create the power bar display"""
+        try:
+            # Power level label
+            self.power_label = ctk.CTkLabel(
+                self,
+                text=f"{self.hero_name} Power: {self.power_level}%",
+                font=("Arial", 10, "bold"),
+                text_color=MarvelColors.TEXT_PRIMARY
+            )
+            self.power_label.pack(pady=(0, 5))
+            
+            # Power bars container
+            self.bars_frame = ctk.CTkFrame(self, fg_color="transparent", height=20)
+            self.bars_frame.pack(fill="x")
+            
+            # Create individual power bars
+            bar_width = 15
+            filled_bars = int((self.power_level / 100) * self.max_bars)
+            
+            for i in range(self.max_bars):
+                bar_color = self._get_bar_color(i, filled_bars)
+                
+                bar = ctk.CTkFrame(
+                    self.bars_frame,
+                    width=bar_width,
+                    height=20,
+                    corner_radius=3,
+                    fg_color=bar_color,
+                    border_width=1,
+                    border_color=MarvelColors.IRON_MAN_GOLD if i < filled_bars else MarvelColors.TEXT_SECONDARY
+                )
+                bar.pack(side="left", padx=1)
+                self.power_bars.append(bar)
+                
+        except Exception as e:
+            print(f"Error creating power display: {e}")
     
-    def get_forecast(self, city: str, days: int = 5) -> dict:
-        """Get weather forecast"""
-        params = {'q': city, 'units': 'metric', 'cnt': days * 8}  # 8 forecasts per day (3-hour intervals)
-        return self._make_request('forecast', params)
+    def _get_bar_color(self, bar_index, filled_bars):
+        """Get color for individual power bar"""
+        try:
+            if bar_index >= filled_bars:
+                return MarvelColors.MARVEL_BLACK
+            
+            # Color gradient based on power level
+            if self.power_level >= 80:
+                return MarvelColors.TEXT_SUCCESS  # Green for high power
+            elif self.power_level >= 50:
+                return MarvelColors.IRON_MAN_GOLD  # Gold for medium power
+            else:
+                return MarvelColors.TEXT_DANGER  # Red for low power
+        except Exception:
+            return MarvelColors.MARVEL_BLACK
     
-    def compare_cities(self, cities: List[str]) -> List[dict]:
-        """Compare weather across multiple cities"""
-        results = []
-        for city in cities:
-            try:
-                weather_data = self.get_current_weather(city.strip())
-                results.append({
-                    'city': city.strip(),
-                    'data': weather_data,
-                    'error': None
-                })
-            except Exception as e:
-                results.append({
-                    'city': city.strip(),
-                    'data': None,
-                    'error': str(e)
-                })
-        return results
+    def animate_power_bars(self):
+        """Animate power bars with pulsing effect"""
+        try:
+            if self.power_level > 90:  # Only animate at high power
+                for i, bar in enumerate(self.power_bars):
+                    if i < int((self.power_level / 100) * self.max_bars):
+                        # Random pulse effect for high power
+                        if random.random() > 0.7:
+                            bar.configure(fg_color=MarvelColors.TEXT_GLOW)
+                            self.after(200, lambda b=bar: b.configure(fg_color=self._get_bar_color(i, int((self.power_level / 100) * self.max_bars))))
+            
+            # Schedule next animation
+            self.after(1000, self.animate_power_bars)
+        except Exception as e:
+            print(f"Error in power bar animation: {e}")
+    
+    def update_power_level(self, new_level, hero_name=None):
+        """Update power level with animation"""
+        try:
+            self.power_level = max(0, min(100, new_level))
+            if hero_name:
+                self.hero_name = hero_name
+            
+            # Update label
+            self.power_label.configure(text=f"{self.hero_name} Power: {self.power_level}%")
+            
+            # Update bars
+            filled_bars = int((self.power_level / 100) * self.max_bars)
+            for i, bar in enumerate(self.power_bars):
+                bar_color = self._get_bar_color(i, filled_bars)
+                border_color = MarvelColors.IRON_MAN_GOLD if i < filled_bars else MarvelColors.TEXT_SECONDARY
+                bar.configure(fg_color=bar_color, border_color=border_color)
+        except Exception as e:
+            print(f"Error updating power level: {e}")
 
-class MarvelAPI:
-    """Marvel Comics API handler"""
+
+class AnimatedWeatherIcon(ctk.CTkLabel):
+    """Animated weather icons with special effects"""
     
-    def __init__(self, public_key: str, private_key: str):
-        self.public_key = public_key
-        self.private_key = private_key
-        self.base_url = "https://gateway.marvel.com/v1/public"
-        self.cache = {}
-        self.cache_duration = 3600  # 1 hour
-    
-    def _generate_hash(self, timestamp: str) -> str:
-        """Generate required hash for Marvel API"""
-        return hashlib.md5(f"{timestamp}{self.private_key}{self.public_key}".encode()).hexdigest()
-    
-    def _get_auth_params(self) -> dict:
-        """Get authentication parameters"""
-        timestamp = str(int(time.time()))
-        return {
-            'ts': timestamp,
-            'apikey': self.public_key,
-            'hash': self._generate_hash(timestamp)
-        }
-    
-    def _make_request(self, endpoint: str, params: dict = None) -> dict:
-        """Make authenticated request to Marvel API"""
-        if params is None:
-            params = {}
-        
-        # Add authentication
-        auth_params = self._get_auth_params()
-        params.update(auth_params)
-        
-        cache_key = hashlib.md5(f"{endpoint}?{json.dumps(params, sort_keys=True)}".encode()).hexdigest()
-        
-        # Check cache
-        if cache_key in self.cache and time.time() - self.cache[cache_key]['timestamp'] < self.cache_duration:
-            return self.cache[cache_key]['data']
+    def __init__(self, parent, weather_condition="Clear", **kwargs):
+        super().__init__(parent, **kwargs)
         
         try:
-            response = requests.get(f"{self.base_url}/{endpoint}", params=params, timeout=15)
-            response.raise_for_status()
+            self.weather_condition = weather_condition
+            self.animation_frame = 0
+            self.is_animating = True
             
-            data = response.json()
-            
-            # Cache response
-            self.cache[cache_key] = {
-                'data': data,
-                'timestamp': time.time()
+            # Weather icon mappings with animations
+            self.weather_icons = {
+                "Clear": ["☀️", "🌞", "☀️", "🌟"],
+                "Clouds": ["☁️", "🌤️", "⛅", "🌥️"],
+                "Rain": ["🌧️", "⛈️", "🌦️", "💧"],
+                "Thunderstorm": ["⚡", "🌩️", "⛈️", "🌪️"],
+                "Snow": ["❄️", "🌨️", "☃️", "🌨️"],
+                "Mist": ["🌫️", "🌊", "🌫️", "💫"]
             }
             
-            return data
+            # Configure label
+            self.configure(
+                font=("Arial", 24),
+                text_color=MarvelColors.TEXT_PRIMARY
+            )
             
-        except requests.exceptions.RequestException as e:
-            raise Exception(f"Marvel API request failed: {str(e)}")
+            # Start animation
+            self.animate_icon()
+            
+        except Exception as e:
+            print(f"Error initializing AnimatedWeatherIcon: {e}")
     
-    def search_characters(self, query: str, limit: int = 20) -> dict:
-        """Search for Marvel characters"""
-        params = {
-            'nameStartsWith': query,
-            'limit': limit,
-            'orderBy': 'name'
-        }
-        return self._make_request('characters', params)
+    def animate_icon(self):
+        """Animate the weather icon"""
+        try:
+            if not self.is_animating:
+                return
+            
+            icons = self.weather_icons.get(self.weather_condition, self.weather_icons["Clear"])
+            current_icon = icons[self.animation_frame % len(icons)]
+            
+            self.configure(text=current_icon)
+            self.animation_frame += 1
+            
+            # Special effects based on weather
+            if self.weather_condition == "Thunderstorm":
+                # Lightning flash effect
+                if random.random() > 0.8:
+                    self.configure(text_color=MarvelColors.TEXT_GLOW)
+                    self.after(100, lambda: self.configure(text_color=MarvelColors.TEXT_PRIMARY))
+            
+            # Schedule next frame
+            delay = 500 if self.weather_condition != "Thunderstorm" else 200
+            self.after(delay, self.animate_icon)
+        except Exception as e:
+            print(f"Error in icon animation: {e}")
     
-    def get_character_comics(self, character_id: int, limit: int = 10) -> dict:
-        """Get comics for a character"""
-        params = {'limit': limit, 'orderBy': '-modified'}
-        return self._make_request(f'characters/{character_id}/comics', params)
-    
-    def search_comics(self, query: str = None, limit: int = 20) -> dict:
-        """Search for comics"""
-        params = {'limit': limit, 'orderBy': '-modified'}
-        if query:
-            params['titleStartsWith'] = query
-        return self._make_request('comics', params)
+    def update_weather(self, condition):
+        """Update weather condition and restart animation"""
+        try:
+            self.weather_condition = condition
+            self.animation_frame = 0
+        except Exception as e:
+            print(f"Error updating weather: {e}")
 
-class WeatherWidget(ShieldGlassFrame):
-    """Enhanced weather widget with comparison features"""
+
+class EnhancedWeatherCard(ctk.CTkFrame):
+    """Enhanced weather card with glassmorphism and animations"""
     
-    def __init__(self, parent, weather_api: WeatherAPI):
-        super().__init__(parent, blur_strength="light")
-        self.weather_api = weather_api
-        self.current_city = None
-        self.setup_ui()
+    def __init__(self, parent, card_name, city=None, api_key=None, theme_data=None):
+        super().__init__(parent, corner_radius=20, height=220)
+        
+        try:
+            self.card_name = card_name
+            self.city = city or "New York"
+            self.api_key = api_key
+            self.theme_data = theme_data or WeatherHeroMapping.THEMES["Iron Man"]
+            self.current_weather = None
+            
+            self.setup_enhanced_card_theme()
+            self.create_enhanced_card_content()
+            
+            # Load weather data
+            if self.api_key:
+                self.load_weather_data()
+                
+        except Exception as e:
+            print(f"Error initializing EnhancedWeatherCard: {e}")
     
-    def setup_ui(self):
-        """Setup weather widget UI"""
-        self.grid_columnconfigure(0, weight=1)
-        
-        # Title
-        title = MarvelLabel(self, text="🌤️ WEATHER COMMAND CENTER", font_type='marvel_large')
-        title.grid(row=0, column=0, pady=(10, 20), sticky="ew")
-        
-        # City input frame
-        input_frame = ctk.CTkFrame(self, fg_color="transparent")
-        input_frame.grid(row=1, column=0, sticky="ew", padx=10, pady=5)
-        input_frame.grid_columnconfigure(0, weight=1)
-        
-        self.city_entry = MarvelEntry(input_frame, placeholder_text="Enter city name...")
-        self.city_entry.grid(row=0, column=0, sticky="ew", padx=(0, 10))
-        self.city_entry.bind("<Return>", lambda e: self.get_weather())
-        
-        search_btn = MarvelButton(input_frame, text="🔍 GET WEATHER", command=self.get_weather)
-        search_btn.grid(row=0, column=1)
-        
-        # Weather display frame
-        self.weather_display = ctk.CTkFrame(self, fg_color=MARVEL_COLORS['surface'])
-        self.weather_display.grid(row=2, column=0, sticky="ew", padx=10, pady=10)
-        self.weather_display.grid_columnconfigure(0, weight=1)
-        
-        # Initially show placeholder
-        self.show_placeholder()
-        
-        # Comparison frame
-        self.setup_comparison_ui()
+    def setup_enhanced_card_theme(self):
+        """Configure enhanced glassmorphism styling"""
+        try:
+            self.configure(
+                fg_color=self.theme_data["primary"],
+                border_width=2,
+                border_color=self.theme_data["secondary"]
+            )
+            
+            # Add subtle glow animation
+            self.animate_card_glow()
+        except Exception as e:
+            print(f"Error setting up card theme: {e}")
     
-    def setup_comparison_ui(self):
-        """Setup city comparison UI"""
-        compare_frame = ShieldGlassFrame(self, blur_strength="light")
-        compare_frame.grid(row=3, column=0, sticky="ew", padx=10, pady=10)
-        compare_frame.grid_columnconfigure(0, weight=1)
-        
-        MarvelLabel(compare_frame, text="🏙️ CITY COMPARISON", font_type='marvel_bold').grid(row=0, column=0, pady=10)
-        
-        # Cities input
-        cities_frame = ctk.CTkFrame(compare_frame, fg_color="transparent")
-        cities_frame.grid(row=1, column=0, sticky="ew", padx=10, pady=5)
-        cities_frame.grid_columnconfigure(0, weight=1)
-        
-        self.cities_entry = MarvelEntry(
-            cities_frame, 
-            placeholder_text="Enter cities separated by commas (e.g., New York, London, Tokyo)"
-        )
-        self.cities_entry.grid(row=0, column=0, sticky="ew", padx=(0, 10))
-        self.cities_entry.bind("<Return>", lambda e: self.compare_cities())
-        
-        compare_btn = MarvelButton(cities_frame, text="⚖️ COMPARE", command=self.compare_cities)
-        compare_btn.grid(row=0, column=1)
-        
-        # Comparison results frame
-        self.comparison_frame = ctk.CTkFrame(compare_frame, fg_color=MARVEL_COLORS['background'])
-        self.comparison_frame.grid(row=2, column=0, sticky="ew", padx=10, pady=10)
+    def animate_card_glow(self):
+        """Subtle glow animation for the card"""
+        try:
+            glow_colors = [
+                self.theme_data["secondary"],
+                self.theme_data["accent"],
+                self.theme_data["secondary"]
+            ]
+            current_color = random.choice(glow_colors)
+            self.configure(border_color=current_color)
+            
+            # Schedule next glow
+            self.after(2000 + random.randint(0, 3000), self.animate_card_glow)
+        except Exception as e:
+            print(f"Error in card glow animation: {e}")
     
-    def show_placeholder(self):
-        """Show placeholder content"""
-        for widget in self.weather_display.winfo_children():
-            widget.destroy()
-        
-        placeholder = MarvelLabel(
-            self.weather_display,
-            text="🦸‍♂️ Enter a city name above to get weather intelligence!",
-            font_type='marvel'
-        )
-        placeholder.grid(row=0, column=0, pady=20)
+    def create_enhanced_card_content(self):
+        """Create enhanced card content with animations"""
+        try:
+            # Glass background overlay
+            self.glass_overlay = ShieldGlassFrame(
+                self,
+                blur_strength="light",
+                fg_color="transparent"
+            )
+            self.glass_overlay.pack(fill="both", expand=True, padx=3, pady=3)
+            
+            # Header with enhanced styling
+            self.header = ctk.CTkLabel(
+                self.glass_overlay.inner_frame,
+                text=self.card_name.upper(),
+                font=("Arial Black", 16, "bold"),
+                text_color=self.theme_data["text_primary"]
+            )
+            self.header.pack(pady=(10, 5))
+            
+            # City with location icon
+            self.city_label = ctk.CTkLabel(
+                self.glass_overlay.inner_frame,
+                text=f"📍 {self.city}",
+                font=("Arial", 11, "bold"),
+                text_color=self.theme_data["text_accent"]
+            )
+            self.city_label.pack()
+            
+            # Status with enhanced styling
+            self.status = ctk.CTkLabel(
+                self.glass_overlay.inner_frame,
+                text="🔄 INITIALIZING...",
+                font=("Arial", 10),
+                text_color=MarvelColors.TEXT_SECONDARY
+            )
+            self.status.pack(pady=(5, 0))
+            
+            # Main weather content frame
+            self.weather_frame = ctk.CTkFrame(
+                self.glass_overlay.inner_frame,
+                fg_color=self.theme_data["background"],
+                corner_radius=15,
+                border_width=1,
+                border_color=self.theme_data["accent"]
+            )
+            self.weather_frame.pack(fill="both", expand=True, padx=10, pady=10)
+            
+            # Animated weather icon
+            self.weather_icon = AnimatedWeatherIcon(
+                self.weather_frame,
+                weather_condition="Clear",
+                text="🔄"
+            )
+            self.weather_icon.pack(pady=(5, 0))
+            
+            # Temperature display with enhanced styling
+            self.temp_label = ctk.CTkLabel(
+                self.weather_frame,
+                text="--°F",
+                font=("Arial", 28, "bold"),
+                text_color=self.theme_data["accent"]
+            )
+            self.temp_label.pack()
+            
+            # Condition with styling
+            self.condition_label = ctk.CTkLabel(
+                self.weather_frame,
+                text="Loading weather data...",
+                font=("Arial", 11),
+                text_color=self.theme_data["text_primary"]
+            )
+            self.condition_label.pack(pady=(0, 10))
+            
+        except Exception as e:
+            print(f"Error creating card content: {e}")
     
-    def get_weather(self):
-        """Get weather for entered city"""
-        city = self.city_entry.get().strip()
-        if not city:
-            messagebox.showwarning("Input Required", "Please enter a city name!")
-            return
-        
-        # Show loading
-        self.show_loading("Getting weather intel...")
-        
-        # Get weather in thread
+    def load_weather_data(self):
+        """Enhanced weather data loading with hero mapping"""
         def fetch_weather():
             try:
-                weather_data = self.weather_api.get_current_weather(city)
-                self.root.after(0, lambda: self.display_weather(weather_data))
+                url = f"https://api.openweathermap.org/data/2.5/weather?q={self.city}&appid={self.api_key}&units=imperial"
+                response = requests.get(url, timeout=10)
+                data = response.json()
+                
+                if response.status_code == 200:
+                    temp = int(data["main"]["temp"])
+                    condition = data["weather"][0]["main"]
+                    description = data["weather"][0]["description"].title()
+                    
+                    # Get hero mapping for weather
+                    hero_mapping = WeatherHeroMapping.get_hero_for_weather(condition)
+                    
+                    # Update UI in main thread
+                    self.after(0, lambda: self.update_enhanced_weather_display(
+                        temp, condition, description, hero_mapping
+                    ))
+                else:
+                    self.after(0, lambda: self.update_enhanced_weather_display(
+                        "--", "Error", "Unable to load", None
+                    ))
+                    
+            except requests.exceptions.RequestException as e:
+                print(f"Network error in weather fetch: {e}")
+                self.after(0, lambda: self.update_enhanced_weather_display(
+                    "--", "Error", "Connection failed", None
+                ))
             except Exception as e:
-                self.root.after(0, lambda: self.show_error(f"Failed to get weather: {str(e)}"))
+                print(f"Error fetching weather: {e}")
+                self.after(0, lambda: self.update_enhanced_weather_display(
+                    "--", "Error", "Connection failed", None
+                ))
         
+        # Run in background thread
         threading.Thread(target=fetch_weather, daemon=True).start()
     
-    def show_loading(self, message="Loading..."):
-        """Show loading message"""
-        for widget in self.weather_display.winfo_children():
-            widget.destroy()
-        
-        loading_label = MarvelLabel(self.weather_display, text=f"⚡ {message}", font_type='marvel')
-        loading_label.grid(row=0, column=0, pady=20)
-    
-    def display_weather(self, data):
-        """Display weather data"""
-        for widget in self.weather_display.winfo_children():
-            widget.destroy()
-        
-        self.weather_display.grid_columnconfigure((0, 1, 2), weight=1)
-        
-        # City name and country
-        city_label = MarvelLabel(
-            self.weather_display,
-            text=f"📍 {data['name']}, {data['sys']['country']}",
-            font_type='marvel_large'
-        )
-        city_label.grid(row=0, column=0, columnspan=3, pady=(10, 5))
-        
-        # Temperature (big display)
-        temp_frame = ctk.CTkFrame(self.weather_display, fg_color=MARVEL_COLORS['primary'])
-        temp_frame.grid(row=1, column=0, columnspan=3, pady=10, padx=10, sticky="ew")
-        
-        temp_label = MarvelLabel(
-            temp_frame,
-            text=f"{int(data['main']['temp'])}°C",
-            font_type='marvel_xl'
-        )
-        temp_label.grid(row=0, column=0, pady=10)
-        
-        # Weather description
-        desc_label = MarvelLabel(
-            self.weather_display,
-            text=data['weather'][0]['description'].title(),
-            font_type='marvel_bold'
-        )
-        desc_label.grid(row=2, column=0, columnspan=3, pady=5)
-        
-        # Weather details grid
-        details = [
-            ("Feels Like", f"{int(data['main']['feels_like'])}°C"),
-            ("Humidity", f"{data['main']['humidity']}%"),
-            ("Pressure", f"{data['main']['pressure']} hPa"),
-            ("Wind Speed", f"{data['wind']['speed']} m/s"),
-            ("Visibility", f"{data.get('visibility', 0) / 1000:.1f} km"),
-            ("Cloudiness", f"{data['clouds']['all']}%")
-        ]
-        
-        for i, (label, value) in enumerate(details):
-            row = 3 + i // 2
-            col = i % 2
+    def update_enhanced_weather_display(self, temp, condition, description, hero_mapping):
+        """Update display with enhanced weather effects"""
+        try:
+            self.current_weather = condition
             
-            detail_frame = ctk.CTkFrame(self.weather_display, fg_color=MARVEL_COLORS['surface'])
-            detail_frame.grid(row=row, column=col, padx=5, pady=2, sticky="ew")
+            # Update basic info
+            self.temp_label.configure(text=f"{temp}°F")
+            self.condition_label.configure(text=description)
             
-            MarvelLabel(detail_frame, text=label, font_type='marvel').grid(row=0, column=0, padx=10, pady=(5, 0))
-            MarvelLabel(detail_frame, text=value, font_type='marvel_bold').grid(row=1, column=0, padx=10, pady=(0, 5))
-        
-        self.current_city = data['name']
-    
-    def compare_cities(self):
-        """Compare weather across multiple cities"""
-        cities_text = self.cities_entry.get().strip()
-        if not cities_text:
-            messagebox.showwarning("Input Required", "Please enter city names separated by commas!")
-            return
-        
-        cities = [city.strip() for city in cities_text.split(',') if city.strip()]
-        if len(cities) < 2:
-            messagebox.showwarning("Input Required", "Please enter at least 2 cities!")
-            return
-        
-        # Clear previous results
-        for widget in self.comparison_frame.winfo_children():
-            widget.destroy()
-        
-        # Show loading
-        loading_label = MarvelLabel(self.comparison_frame, text="⚡ Comparing cities...", font_type='marvel')
-        loading_label.grid(row=0, column=0, pady=20)
-        
-        # Fetch comparison data in thread
-        def fetch_comparison():
-            try:
-                results = self.weather_api.compare_cities(cities)
-                self.root.after(0, lambda: self.display_comparison(results))
-            except Exception as e:
-                self.root.after(0, lambda: self.show_comparison_error(f"Failed to compare cities: {str(e)}"))
-        
-        threading.Thread(target=fetch_comparison, daemon=True).start()
-    
-    def display_comparison(self, results):
-        """Display city comparison results"""
-        for widget in self.comparison_frame.winfo_children():
-            widget.destroy()
-        
-        self.comparison_frame.grid_columnconfigure(tuple(range(len(results))), weight=1)
-        
-        # Header
-        header_label = MarvelLabel(
-            self.comparison_frame,
-            text="🏙️ CITY WEATHER COMPARISON",
-            font_type='marvel_bold'
-        )
-        header_label.grid(row=0, column=0, columnspan=len(results), pady=10)
-        
-        # City columns
-        for col, result in enumerate(results):
-            city_frame = ctk.CTkFrame(self.comparison_frame, fg_color=MARVEL_COLORS['surface'])
-            city_frame.grid(row=1, column=col, padx=5, pady=5, sticky="nsew")
+            # Update animated weather icon
+            self.weather_icon.update_weather(condition)
             
-            if result['error']:
-                # Error display
-                MarvelLabel(city_frame, text=result['city'], font_type='marvel_bold').grid(row=0, column=0, pady=5)
-                MarvelLabel(
-                    city_frame,
-                    text="❌ Error",
-                    text_color=MARVEL_COLORS['error']
-                ).grid(row=1, column=0, pady=5)
-                MarvelLabel(
-                    city_frame,
-                    text=result['error'][:30] + "..." if len(result['error']) > 30 else result['error'],
-                    font_type='marvel',
-                    wraplength=150
-                ).grid(row=2, column=0, pady=5, padx=5)
+            # Update status with hero context
+            if condition == "Error":
+                self.status.configure(
+                    text="⚠️ OFFLINE",
+                    text_color=MarvelColors.TEXT_DANGER
+                )
             else:
-                # Weather display
-                data = result['data']
+                hero_name = hero_mapping["hero"] if hero_mapping else "System"
+                power_level = hero_mapping["power_level"] if hero_mapping else 75
+                self.status.configure(
+                    text=f"✅ {hero_name.upper()} - {power_level}% POWER",
+                    text_color=MarvelColors.TEXT_SUCCESS
+                )
                 
-                # City name
-                MarvelLabel(city_frame, text=result['city'], font_type='marvel_bold').grid(row=0, column=0, pady=(10, 5))
+                # Apply weather-specific color effects
+                if hero_mapping:
+                    self.apply_weather_effects(hero_mapping)
+                    
+        except Exception as e:
+            print(f"Error updating weather display: {e}")
+    
+    def apply_weather_effects(self, hero_mapping):
+        """Apply weather-specific visual effects"""
+        try:
+            # Update accent colors based on weather hero
+            weather_accent = hero_mapping["color_accent"]
+            
+            # Animate border color to weather theme
+            self.weather_frame.configure(border_color=weather_accent)
+            
+            # Special animation based on weather
+            animation_type = hero_mapping.get("animation", "none")
+            if animation_type == "lightning_flash":
+                self.lightning_flash_effect()
+            elif animation_type == "arc_reactor_pulse":
+                self.arc_reactor_pulse_effect()
+        except Exception as e:
+            print(f"Error applying weather effects: {e}")
+    
+    def lightning_flash_effect(self):
+        """Lightning flash animation for thunderstorms"""
+        try:
+            if self.current_weather == "Thunderstorm":
+                # Flash the border
+                original_color = self.cget("border_color")
+                self.configure(border_color=MarvelColors.TEXT_GLOW)
+                self.after(100, lambda: self.configure(border_color=original_color))
                 
-                # Temperature
-                temp_frame = ctk.CTkFrame(city_frame, fg_color=MARVEL_COLORS['primary'])
-                temp_frame.grid(row=1, column=0, pady=5, padx=5, sticky="ew")
-                MarvelLabel(
-                    temp_frame,
-                    text=f"{int(data['main']['temp'])}°C",
-                    font_type='marvel_large'
-                ).grid(row=0, column=0, pady=5)
+                # Schedule next flash
+                self.after(3000 + random.randint(0, 4000), self.lightning_flash_effect)
+        except Exception as e:
+            print(f"Error in lightning flash effect: {e}")
+    
+    def arc_reactor_pulse_effect(self):
+        """Arc reactor pulse effect for clear weather"""
+        try:
+            if self.current_weather == "Clear":
+                # Pulse the weather frame border
+                original_width = self.weather_frame.cget("border_width")
+                self.weather_frame.configure(border_width=3)
+                self.after(200, lambda: self.weather_frame.configure(border_width=original_width))
                 
-                # Description
-                MarvelLabel(
-                    city_frame,
-                    text=data['weather'][0]['description'].title(),
-                    font_type='marvel'
-                ).grid(row=2, column=0, pady=2)
-                
-                # Key stats
-                stats = [
-                    f"Feels: {int(data['main']['feels_like'])}°C",
-                    f"Humidity: {data['main']['humidity']}%",
-                    f"Wind: {data['wind']['speed']} m/s"
-                ]
-                
-                for i, stat in enumerate(stats):
-                    MarvelLabel(city_frame, text=stat, font_type='marvel').grid(row=3+i, column=0, pady=1)
+                # Schedule next pulse
+                self.after(2000, self.arc_reactor_pulse_effect)
+        except Exception as e:
+            print(f"Error in arc reactor pulse effect: {e}")
     
-    def show_comparison_error(self, error_msg):
-        """Show comparison error"""
-        for widget in self.comparison_frame.winfo_children():
-            widget.destroy()
-        
-        error_label = MarvelLabel(
-            self.comparison_frame,
-            text=f"❌ {error_msg}",
-            text_color=MARVEL_COLORS['error']
-        )
-        error_label.grid(row=0, column=0, pady=20)
-    
-    def show_error(self, error_msg):
-        """Show error message"""
-        for widget in self.weather_display.winfo_children():
-            widget.destroy()
-        
-        error_label = MarvelLabel(
-            self.weather_display,
-            text=f"❌ {error_msg}",
-            text_color=MARVEL_COLORS['error']
-        )
-        error_label.grid(row=0, column=0, pady=20)
-
-class MarvelCharacterWidget(ShieldGlassFrame):
-    """Marvel character search and display widget"""
-    
-    def __init__(self, parent, marvel_api: MarvelAPI):
-        super().__init__(parent, blur_strength="light")
-        self.marvel_api = marvel_api
-        self.current_character = None
-        self.setup_ui()
-    
-    def setup_ui(self):
-        """Setup character widget UI"""
-        self.grid_columnconfigure(0, weight=1)
-        
-        # Title
-        title = MarvelLabel(self, text="🦸‍♂️ MARVEL CHARACTER DATABASE", font_type='marvel_large')
-        title.grid(row=0, column=0, pady=(10, 20), sticky="ew")
-        
-        # Search frame
-        search_frame = ctk.CTkFrame(self, fg_color="transparent")
-        search_frame.grid(row=1, column=0, sticky="ew", padx=10, pady=5)
-        search_frame.grid_columnconfigure(0, weight=1)
-        
-        self.character_entry = MarvelEntry(search_frame, placeholder_text="Enter character name...")
-        self.character_entry.grid(row=0, column=0, sticky="ew", padx=(0, 10))
-        self.character_entry.bind("<Return>", lambda e: self.search_characters())
-        
-        search_btn = MarvelButton(search_frame, text="🔍 SEARCH", command=self.search_characters)
-        search_btn.grid(row=0, column=1)
-        
-        # Results frame
-        self.results_frame = ctk.CTkScrollableFrame(
-            self,
-            fg_color=MARVEL_COLORS['surface'],
-            height=400
-        )
-        self.results_frame.grid(row=2, column=0, sticky="ew", padx=10, pady=10)
-        self.results_frame.grid_columnconfigure(0, weight=1)
-        
-        # Show placeholder
-        self.show_placeholder()
-    
-    def show_placeholder(self):
-        """Show placeholder content"""
-        for widget in self.results_frame.winfo_children():
-            widget.destroy()
-        
-        placeholder = MarvelLabel(
-            self.results_frame,
-            text="🕷️ Search for your favorite Marvel characters above!",
-            font_type='marvel'
-        )
-        placeholder.grid(row=0, column=0, pady=50)
-    
-    def search_characters(self):
-        """Search for Marvel characters"""
-        query = self.character_entry.get().strip()
-        if not query:
-            messagebox.showwarning("Input Required", "Please enter a character name!")
-            return
-        
-        # Show loading
-        self.show_loading("Searching Marvel database...")
-        
-        def fetch_characters():
-            try:
-                results = self.marvel_api.search_characters(query)
-                self.root.after(0, lambda: self.display_characters(results))
-            except Exception as e:
-                self.root.after(0, lambda: self.show_error(f"Search failed: {str(e)}"))
-        
-        threading.Thread(target=fetch_characters, daemon=True).start()
-    
-    def show_loading(self, message="Loading..."):
-        """Show loading message"""
-        for widget in self.results_frame.winfo_children():
-            widget.destroy()
-        
-        loading_label = MarvelLabel(self.results_frame, text=f"⚡ {message}", font_type='marvel')
-        loading_label.grid(row=0, column=0, pady=50)
-    
-    def display_characters(self, results):
-        """Display character search results"""
-        for widget in self.results_frame.winfo_children():
-            widget.destroy()
-        
-        characters = results.get('data', {}).get('results', [])
-        
-        if not characters:
-            no_results = MarvelLabel(
-                self.results_frame,
-                text="No characters found. Try a different search term!",
-                font_type='marvel'
+    def update_theme(self, theme_data):
+        """Update card theme with smooth transitions"""
+        try:
+            self.theme_data = theme_data
+            self.configure(
+                fg_color=theme_data["primary"],
+                border_color=theme_data["secondary"]
             )
-            no_results.grid(row=0, column=0, pady=50)
-            return
+            self.header.configure(text_color=theme_data["text_primary"])
+            self.city_label.configure(text_color=theme_data["text_accent"])
+            self.weather_frame.configure(
+                fg_color=theme_data["background"],
+                border_color=theme_data["accent"]
+            )
+            self.temp_label.configure(text_color=theme_data["accent"])
+            self.condition_label.configure(text_color=theme_data["text_primary"])
+        except Exception as e:
+            print(f"Error updating card theme: {e}")
+
+
+class EnhancedWeatherDisplayPanel(ctk.CTkFrame):
+    """Enhanced weather display with glassmorphism and animations"""
+    
+    def __init__(self, parent, api_key=None, theme_data=None, app=None):
+        super().__init__(parent, corner_radius=20)
         
-        # Display characters
-        for i, character in enumerate(characters):
-            char_frame = ctk.CTkFrame(self.results_frame, fg_color=MARVEL_COLORS['background'])
-            char_frame.grid(row=i, column=0, sticky="ew", padx=10, pady=5)
-            char_frame.grid_columnconfigure(1, weight=1)
+        try:
+            self.api_key = api_key
+            self.theme_data = theme_data or WeatherHeroMapping.THEMES["Iron Man"]
+            self.app = app
             
-            # Character image placeholder
-            img_frame = ctk.CTkFrame(char_frame, width=80, height=80, fg_color=MARVEL_COLORS['primary'])
-            img_frame.grid(row=0, column=0, rowspan=3, padx=10, pady=10, sticky="nw")
-            img_frame.grid_propagate(False)
+            # Glass background
+            self.glass_background = ShieldGlassFrame(
+                self,
+                blur_strength="medium",
+                fg_color="transparent"
+            )
+            self.glass_background.pack(fill="both", expand=True, padx=5, pady=5)
             
-            MarvelLabel(img_frame, text="🦸‍♂️", font_type='marvel_large').place(relx=0.5, rely=0.5, anchor="center")
+            # Create enhanced interface
+            self.create_enhanced_weather_display()
             
-            # Character name
-            name_label = MarvelLabel(char_frame, text=character['name'], font_type='marvel_bold')
-            name_label.grid(row=0, column=1, sticky="w", padx=10, pady=(10, 0))
+        except Exception as e:
+            print(f"Error initializing EnhancedWeatherDisplayPanel: {e}")
+    
+    def create_enhanced_weather_display(self):
+        """Create enhanced weather display interface"""
+        try:
+            # Enhanced input section
+            self.input_frame = ctk.CTkFrame(self.glass_background.inner_frame, fg_color="transparent")
+            self.input_frame.pack(fill="x", padx=20, pady=20)
             
-            # Character description
-            desc = character.get('description', 'No description available.')
-            if len(desc) > 200:
-                desc = desc[:200] + "..."
+            # City input with glassmorphism
+            input_glass = ShieldGlassFrame(
+                self.input_frame,
+                blur_strength="light",
+                height=50
+            )
+            input_glass.pack(fill="x")
             
-            desc_label = MarvelLabel(
-                char_frame,
-                text=desc,
-                font_type='marvel',
+            self.city_entry = ctk.CTkEntry(
+                input_glass.inner_frame,
+                placeholder_text="🔍 Enter city name for weather intel...",
+                font=("Arial", 14, "bold"),
+                height=40,
+                corner_radius=15,
+                border_width=2,
+                border_color=self.theme_data["secondary"],
+                fg_color=self.theme_data["background"],
+                text_color=self.theme_data["text_primary"]
+            )
+            self.city_entry.pack(side="left", fill="x", expand=True, padx=10, pady=5)
+            
+            # Bind Enter key
+            self.city_entry.bind("<Return>", lambda e: self.fetch_enhanced_weather())
+            
+            # Enhanced search button
+            self.search_button = ArcReactorButton(
+                input_glass.inner_frame,
+                text="SCAN",
+                command=self.fetch_enhanced_weather,
+                power_level=90,
+                width=80,
+                height=40
+            )
+            self.search_button.pack(side="right", padx=(5, 10), pady=5)
+            
+            # Enhanced weather data display
+            self.data_frame = ShieldGlassFrame(
+                self.glass_background.inner_frame,
+                blur_strength="medium",
+                fg_color="transparent"
+            )
+            self.data_frame.pack(fill="both", expand=True, padx=20, pady=(0, 20))
+            
+            # Create enhanced weather info display
+            self.create_enhanced_weather_info_display()
+            
+        except Exception as e:
+            print(f"Error creating weather display: {e}")
+    
+    def create_enhanced_weather_info_display(self):
+        """Create enhanced weather information display"""
+        try:
+            # City name with enhanced styling
+            self.city_name_label = ctk.CTkLabel(
+                self.data_frame.inner_frame,
+                text="🌍 Enter a city to begin weather surveillance",
+                font=("Arial Black", 22, "bold"),
+                text_color=self.theme_data["text_accent"]
+            )
+            self.city_name_label.pack(pady=(20, 15))
+            
+            # Main info container
+            self.main_info_frame = ctk.CTkFrame(
+                self.data_frame.inner_frame,
+                fg_color="transparent"
+            )
+            self.main_info_frame.pack(expand=True, fill="both", padx=20)
+            
+            # Weather icon (large animated)
+            self.weather_icon_large = AnimatedWeatherIcon(
+                self.main_info_frame,
+                weather_condition="Clear",
+                text="🌐",
+                font=("Arial", 48)
+            )
+            self.weather_icon_large.pack(pady=(10, 5))
+            
+            # Temperature display (extra large)
+            self.temp_display = ctk.CTkLabel(
+                self.main_info_frame,
+                text="--°F",
+                font=("Arial", 56, "bold"),
+                text_color=self.theme_data["text_primary"]
+            )
+            self.temp_display.pack(pady=(5, 10))
+            
+            # Condition with hero quote
+            self.condition_display = ctk.CTkLabel(
+                self.main_info_frame,
+                text="",
+                font=("Arial", 18, "bold"),
+                text_color=self.theme_data["text_primary"]
+            )
+            self.condition_display.pack(pady=(0, 5))
+            
+            # Hero quote based on weather
+            self.hero_quote_label = ctk.CTkLabel(
+                self.main_info_frame,
+                text="",
+                font=("Arial", 12, "italic"),
+                text_color=self.theme_data["text_accent"]
+            )
+            self.hero_quote_label.pack(pady=(0, 15))
+            
+            # Enhanced info grid
+            self.info_grid = ctk.CTkFrame(self.main_info_frame, fg_color="transparent")
+            self.info_grid.pack(fill="x", padx=20)
+            
+            # Create enhanced info labels
+            self.feels_like_label = self.create_enhanced_info_label(self.info_grid, "💨 Feels like:", "--°F", 0, 0)
+            self.humidity_label = self.create_enhanced_info_label(self.info_grid, "💧 Humidity:", "--%", 0, 1)
+            self.pressure_label = self.create_enhanced_info_label(self.info_grid, "🌡️ Pressure:", "-- hPa", 1, 0)
+            self.wind_label = self.create_enhanced_info_label(self.info_grid, "💨 Wind:", "-- mph", 1, 1)
+            
+            # Configure grid
+            self.info_grid.grid_columnconfigure(0, weight=1)
+            self.info_grid.grid_columnconfigure(1, weight=1)
+            
+        except Exception as e:
+            print(f"Error creating weather info display: {e}")
+    
+    def create_enhanced_info_label(self, parent, title, value, row, col):
+        """Create enhanced info label with glassmorphism"""
+        try:
+            frame = ShieldGlassFrame(parent, blur_strength="light", corner_radius=12)
+            frame.grid(row=row, column=col, padx=8, pady=8, sticky="ew")
+            
+            title_label = ctk.CTkLabel(
+                frame.inner_frame,
+                text=title,
+                font=("Arial", 11, "bold"),
+                text_color=self.theme_data["text_accent"]
+            )
+            title_label.pack(pady=(8, 2))
+            
+            value_label = ctk.CTkLabel(
+                frame.inner_frame,
+                text=value,
+                font=("Arial", 16, "bold"),
+                text_color=self.theme_data["text_primary"]
+            )
+            value_label.pack(pady=(2, 8))
+            
+            return value_label
+        except Exception as e:
+            print(f"Error creating info label: {e}")
+            return None
+    
+    def fetch_enhanced_weather(self):
+        """Fetch weather with enhanced hero integration"""
+        try:
+            city = self.city_entry.get().strip()
+            if not city:
+                messagebox.showwarning("Warning", "Please enter a city name")
+                return
+            
+            if not self.api_key:
+                messagebox.showwarning("Warning", "API key required for weather data")
+                return
+            
+            # Enhanced loading state
+            self.city_name_label.configure(text=f"🔍 Scanning weather patterns in {city}...")
+            self.temp_display.configure(text="LOADING...")
+            self.search_button.configure(text="SCAN")
+            
+            def fetch_data():
+                try:
+                    url = f"https://api.openweathermap.org/data/2.5/weather?q={city}&appid={self.api_key}&units=imperial"
+                    response = requests.get(url, timeout=10)
+                    data = response.json()
+                    
+                    if response.status_code == 200:
+                        # Update UI in main thread
+                        self.after(0, lambda: self.update_enhanced_weather_display(data))
+                    else:
+                        error_msg = data.get('message', 'Unknown error')
+                        self.after(0, lambda: self.show_enhanced_error(f"Error: {error_msg}"))
+                        
+                except requests.exceptions.RequestException as e:
+                    print(f"Network error: {e}")
+                    self.after(0, lambda: self.show_enhanced_error("Connection failed"))
+                except Exception as e:
+                    print(f"Error fetching weather data: {e}")
+                    self.after(0, lambda: self.show_enhanced_error("Connection failed"))
+            
+            # Run in background thread
+            threading.Thread(target=fetch_data, daemon=True).start()
+            
+        except Exception as e:
+            print(f"Error in fetch_enhanced_weather: {e}")
+            self.show_enhanced_error("An error occurred")
+    
+    def update_enhanced_weather_display(self, data):
+        """Update display with enhanced weather effects and hero integration"""
+        try:
+            city_name = data["name"]
+            country = data["sys"]["country"]
+            temp = int(data["main"]["temp"])
+            feels_like = int(data["main"]["feels_like"])
+            humidity = data["main"]["humidity"]
+            pressure = data["main"]["pressure"]
+            condition = data["weather"][0]["main"]
+            description = data["weather"][0]["description"].title()
+            wind_speed = data["wind"]["speed"]
+            
+            # Get hero mapping for weather
+            hero_mapping = WeatherHeroMapping.get_hero_for_weather(condition)
+            
+            # Update displays with hero context
+            self.city_name_label.configure(text=f"🌍 {city_name}, {country}")
+            self.temp_display.configure(text=f"{temp}°F")
+            self.condition_display.configure(text=description)
+            
+            # Update hero quote
+            hero_quote = hero_mapping["quote"]
+            self.hero_quote_label.configure(text=f'"{hero_quote}"')
+            
+            # Update info labels
+            self.feels_like_label.configure(text=f"{feels_like}°F")
+            self.humidity_label.configure(text=f"{humidity}%")
+            self.pressure_label.configure(text=f"{pressure} hPa")
+            self.wind_label.configure(text=f"{wind_speed} mph")
+            
+            # Update weather icon
+            self.weather_icon_large.update_weather(condition)
+            
+            # Update search button to show success
+            self.search_button.configure(text="✓")
+            self.search_button.update_power_level(hero_mapping["power_level"])
+            
+            # Apply weather-specific theme if app integration is available
+            if self.app:
+                self.app.apply_weather_theme(condition)
+                
+        except Exception as e:
+            print(f"Error updating weather display: {e}")
+            self.show_enhanced_error("Error updating display")
+    
+    def show_enhanced_error(self, message):
+        """Show enhanced error message"""
+        try:
+            self.city_name_label.configure(text="⚠️ Mission Failed")
+            self.temp_display.configure(text="--°F")
+            self.condition_display.configure(text=message)
+            self.hero_quote_label.configure(text='"Sometimes even heroes need backup."')
+            
+            # Reset info labels
+            if hasattr(self, 'feels_like_label') and self.feels_like_label:
+                self.feels_like_label.configure(text="--°F")
+            if hasattr(self, 'humidity_label') and self.humidity_label:
+                self.humidity_label.configure(text="--%")
+            if hasattr(self, 'pressure_label') and self.pressure_label:
+                self.pressure_label.configure(text="-- hPa")
+            if hasattr(self, 'wind_label') and self.wind_label:
+                self.wind_label.configure(text="-- mph")
+            
+            # Reset search button
+            self.search_button.configure(text="RETRY")
+            self.search_button.update_power_level(25)
+            
+        except Exception as e:
+            print(f"Error showing error message: {e}")
+    
+    def update_theme(self, theme_data):
+        """Update panel theme with enhanced transitions"""
+        try:
+            self.theme_data = theme_data
+            
+            # Update entry styling
+            self.city_entry.configure(
+                border_color=theme_data["secondary"],
+                fg_color=theme_data["background"],
+                text_color=theme_data["text_primary"]
+            )
+            
+            # Update labels
+            self.city_name_label.configure(text_color=theme_data["text_accent"])
+            self.temp_display.configure(text_color=theme_data["text_primary"])
+            self.condition_display.configure(text_color=theme_data["text_primary"])
+            self.hero_quote_label.configure(text_color=theme_data["text_accent"])
+            
+        except Exception as e:
+            print(f"Error updating panel theme: {e}")
+
+
+class EnhancedWeatherComparisonPanel(ctk.CTkFrame):
+    """Enhanced comparison panel with battle-style interface"""
+    
+    def __init__(self, parent, api_key=None, theme_data=None):
+        super().__init__(parent, corner_radius=20)
+        
+        try:
+            self.api_key = api_key
+            self.theme_data = theme_data or WeatherHeroMapping.THEMES["Iron Man"]
+            
+            # Glass background
+            self.glass_background = ShieldGlassFrame(
+                self,
+                blur_strength="medium",
+                fg_color="transparent"
+            )
+            self.glass_background.pack(fill="both", expand=True, padx=5, pady=5)
+            
+            self.create_enhanced_comparison_interface()
+            
+        except Exception as e:
+            print(f"Error initializing EnhancedWeatherComparisonPanel: {e}")
+    
+    def create_enhanced_comparison_interface(self):
+        """Create enhanced battle-style comparison interface"""
+        try:
+            # Title with enhanced styling
+            title = ctk.CTkLabel(
+                self.glass_background.inner_frame,
+                text=f"{self.theme_data['symbol']} WEATHER BATTLE ARENA",
+                font=("Arial Black", 24, "bold"),
+                text_color=self.theme_data["text_accent"]
+            )
+            title.pack(pady=20)
+            
+            # Enhanced input frame
+            input_frame = ShieldGlassFrame(
+                self.glass_background.inner_frame,
+                blur_strength="light",
+                height=120
+            )
+            input_frame.pack(fill="x", padx=20, pady=10)
+            
+            # City 1 (Red corner)
+            city1_frame = ctk.CTkFrame(
+                input_frame.inner_frame,
+                fg_color=MarvelColors.SPIDER_SUIT_RED,
+                corner_radius=15,
+                border_width=2,
+                border_color=MarvelColors.IRON_MAN_GOLD
+            )
+            city1_frame.pack(side="left", fill="both", expand=True, padx=(10, 5), pady=10)
+            
+            ctk.CTkLabel(
+                city1_frame,
+                text="🔴 RED CORNER",
+                font=("Arial Black", 14, "bold"),
+                text_color=MarvelColors.TEXT_PRIMARY
+            ).pack(pady=5)
+            
+            self.city1_entry = ctk.CTkEntry(
+                city1_frame,
+                placeholder_text="Enter first city...",
+                fg_color=MarvelColors.MARVEL_BLACK,
+                text_color=MarvelColors.TEXT_PRIMARY,
+                border_width=2,
+                border_color=MarvelColors.IRON_MAN_GOLD
+            )
+            self.city1_entry.pack(pady=5, padx=10, fill="x")
+            
+            # VS with power indicator
+            vs_frame = ctk.CTkFrame(input_frame.inner_frame, fg_color="transparent", width=100)
+            vs_frame.pack(side="left", padx=10, fill="y")
+            vs_frame.pack_propagate(False)
+            
+            vs_label = ctk.CTkLabel(
+                vs_frame,
+                text="⚔️\nVS",
+                font=("Arial Black", 18, "bold"),
+                text_color=self.theme_data["accent"]
+            )
+            vs_label.pack(expand=True)
+            
+            # City 2 (Blue corner)
+            city2_frame = ctk.CTkFrame(
+                input_frame.inner_frame,
+                fg_color=MarvelColors.CAPTAIN_BLUE,
+                corner_radius=15,
+                border_width=2,
+                border_color=MarvelColors.IRON_MAN_GOLD
+            )
+            city2_frame.pack(side="left", fill="both", expand=True, padx=(5, 10), pady=10)
+            
+            ctk.CTkLabel(
+                city2_frame,
+                text="🔵 BLUE CORNER",
+                font=("Arial Black", 14, "bold"),
+                text_color=MarvelColors.TEXT_PRIMARY
+            ).pack(pady=5)
+            
+            self.city2_entry = ctk.CTkEntry(
+                city2_frame,
+                placeholder_text="Enter second city...",
+                fg_color=MarvelColors.MARVEL_BLACK,
+                text_color=MarvelColors.TEXT_PRIMARY,
+                border_width=2,
+                border_color=MarvelColors.IRON_MAN_GOLD
+            )
+            self.city2_entry.pack(pady=5, padx=10, fill="x")
+            
+            # Enhanced battle button
+            battle_btn = ArcReactorButton(
+                self.glass_background.inner_frame,
+                text=f"{self.theme_data['symbol']} INITIATE BATTLE",
+                command=self.initiate_weather_battle,
+                power_level=100,
+                width=300,
+                height=60,
+                font=("Arial Black", 14, "bold")
+            )
+            battle_btn.pack(pady=20)
+            
+            # Enhanced results frame
+            self.results_frame = ShieldGlassFrame(
+                self.glass_background.inner_frame,
+                blur_strength="light",
+                fg_color="transparent"
+            )
+            self.results_frame.pack(fill="both", expand=True, padx=20, pady=20)
+            
+            self.results_label = ctk.CTkLabel(
+                self.results_frame.inner_frame,
+                text="⚡ Enter two cities to witness the ultimate weather showdown! ⚡",
+                font=("Arial", 16, "bold"),
+                text_color=self.theme_data["text_primary"]
+            )
+            self.results_label.pack(expand=True)
+            
+        except Exception as e:
+            print(f"Error creating comparison interface: {e}")
+    
+    def initiate_weather_battle(self):
+        """Initiate enhanced weather battle"""
+        try:
+            city1 = self.city1_entry.get().strip()
+            city2 = self.city2_entry.get().strip()
+            
+            if not city1 or not city2:
+                messagebox.showwarning("Warning", "Both cities must be selected for battle!")
+                return
+            
+            if not self.api_key:
+                messagebox.showwarning("Warning", "API key required for weather battle")
+                return
+            
+            self.results_label.configure(text="⚡ Gathering weather forces across dimensions...")
+            
+            def fetch_battle_data():
+                try:
+                    # Fetch data for both cities
+                    data1 = self.fetch_city_weather(city1)
+                    data2 = self.fetch_city_weather(city2)
+                    
+                    if data1 and data2:
+                        self.after(0, lambda: self.display_enhanced_battle_results(data1, data2))
+                    else:
+                        self.after(0, lambda: self.results_label.configure(text="❌ Battle failed: Unable to retrieve weather data"))
+                        
+                except Exception as e:
+                    print(f"Error in battle data fetch: {e}")
+                    self.after(0, lambda: self.results_label.configure(text="⚠️ Connection to weather satellites lost"))
+            
+            threading.Thread(target=fetch_battle_data, daemon=True).start()
+            
+        except Exception as e:
+            print(f"Error initiating weather battle: {e}")
+            messagebox.showerror("Error", "Failed to initiate battle")
+    
+    def fetch_city_weather(self, city):
+        """Fetch weather data for battle analysis"""
+        try:
+            url = f"https://api.openweathermap.org/data/2.5/weather?q={city}&appid={self.api_key}&units=imperial"
+            response = requests.get(url, timeout=10)
+            if response.status_code == 200:
+                return response.json()
+            return None
+        except Exception as e:
+            print(f"Error fetching city weather for {city}: {e}")
+            return None
+    
+    def display_enhanced_battle_results(self, data1, data2):
+        """Display enhanced battle results with hero analysis"""
+        try:
+            # Clear previous results
+            for widget in self.results_frame.inner_frame.winfo_children():
+                widget.destroy()
+            
+            # Battle arena frame
+            arena_frame = ctk.CTkFrame(self.results_frame.inner_frame, fg_color="transparent")
+            arena_frame.pack(fill="both", expand=True)
+            
+            # Get hero mappings for each city's weather
+            hero1_mapping = WeatherHeroMapping.get_hero_for_weather(data1['weather'][0]['main'])
+            hero2_mapping = WeatherHeroMapping.get_hero_for_weather(data2['weather'][0]['main'])
+            
+            # City 1 battle card (Red corner)
+            city1_frame = self.create_battle_card(
+                arena_frame, data1, hero1_mapping,
+                MarvelColors.SPIDER_SUIT_RED, "🔴", "RED CORNER"
+            )
+            city1_frame.pack(side="left", fill="both", expand=True, padx=(0, 10))
+            
+            # City 2 battle card (Blue corner)  
+            city2_frame = self.create_battle_card(
+                arena_frame, data2, hero2_mapping,
+                MarvelColors.CAPTAIN_BLUE, "🔵", "BLUE CORNER"
+            )
+            city2_frame.pack(side="left", fill="both", expand=True, padx=(10, 0))
+            
+            # Battle results and winner announcement
+            winner_frame = ShieldGlassFrame(
+                self.results_frame.inner_frame,
+                blur_strength="medium",
+                fg_color="transparent",
+                height=100
+            )
+            winner_frame.pack(fill="x", pady=(15, 0))
+            winner_frame.pack_propagate(False)
+            
+            winner_info = self.determine_enhanced_winner(data1, data2, hero1_mapping, hero2_mapping)
+            
+            # Winner announcement with power level
+            winner_label = ctk.CTkLabel(
+                winner_frame.inner_frame,
+                text=f"👑 CHAMPION: {winner_info['name']}",
+                font=("Arial Black", 18, "bold"),
+                text_color=MarvelColors.IRON_MAN_GOLD
+            )
+            winner_label.pack(pady=(10, 5))
+            
+            # Battle analysis
+            analysis_label = ctk.CTkLabel(
+                winner_frame.inner_frame,
+                text=winner_info['reason'],
+                font=("Arial", 12, "bold"),
+                text_color=self.theme_data["text_primary"]
+            )
+            analysis_label.pack(pady=(0, 5))
+            
+            # Power level comparison
+            power_comparison = ctk.CTkLabel(
+                winner_frame.inner_frame,
+                text=f"Power: {hero1_mapping['hero']} ({hero1_mapping['power_level']}%) vs {hero2_mapping['hero']} ({hero2_mapping['power_level']}%)",
+                font=("Arial", 10),
+                text_color=self.theme_data["text_accent"]
+            )
+            power_comparison.pack(pady=(0, 10))
+            
+        except Exception as e:
+            print(f"Error displaying battle results: {e}")
+    
+    def create_battle_card(self, parent, data, hero_mapping, bg_color, emoji, corner_name):
+        """Create enhanced battle card for each city"""
+        try:
+            frame = ctk.CTkFrame(
+                parent,
+                fg_color=bg_color,
+                corner_radius=20,
+                border_width=3,
+                border_color=MarvelColors.IRON_MAN_GOLD
+            )
+            
+            city_name = f"{emoji} {data['name']}, {data['sys']['country']}"
+            temp = int(data['main']['temp'])
+            condition = data['weather'][0]['description'].title()
+            humidity = data['main']['humidity']
+            wind = data['wind']['speed']
+            
+            # Header
+            ctk.CTkLabel(
+                frame,
+                text=corner_name,
+                font=("Arial Black", 12, "bold"),
+                text_color=MarvelColors.TEXT_PRIMARY
+            ).pack(pady=(10, 5))
+            
+            # City name
+            ctk.CTkLabel(
+                frame,
+                text=city_name,
+                font=("Arial Black", 14, "bold"),
+                text_color=MarvelColors.TEXT_PRIMARY
+            ).pack()
+            
+            # Hero assignment
+            ctk.CTkLabel(
+                frame,
+                text=f"⚡ {hero_mapping['hero'].upper()}",
+                font=("Arial", 11, "bold"),
+                text_color=MarvelColors.IRON_MAN_GOLD
+            ).pack(pady=2)
+            
+            # Weather icon
+            weather_icon = AnimatedWeatherIcon(
+                frame,
+                weather_condition=data['weather'][0]['main'],
+                font=("Arial", 20)
+            )
+            weather_icon.pack()
+            
+            # Temperature
+            ctk.CTkLabel(
+                frame,
+                text=f"{temp}°F",
+                font=("Arial", 28, "bold"),
+                text_color=MarvelColors.TEXT_PRIMARY
+            ).pack()
+            
+            # Condition
+            ctk.CTkLabel(
+                frame,
+                text=condition,
+                font=("Arial", 12),
+                text_color=MarvelColors.TEXT_PRIMARY
+            ).pack()
+            
+            # Stats
+            ctk.CTkLabel(
+                frame,
+                text=f"💧 {humidity}% | 💨 {wind} mph",
+                font=("Arial", 10),
+                text_color=MarvelColors.TEXT_PRIMARY
+            ).pack(pady=(5, 10))
+            
+            # Power level indicator
+            power_indicator = PowerLevelIndicator(
+                frame,
+                power_level=hero_mapping['power_level'],
+                hero_name=hero_mapping['hero'],
+                width=150,
+                height=20
+            )
+            power_indicator.pack(pady=(0, 10))
+            
+            return frame
+            
+        except Exception as e:
+            print(f"Error creating battle card: {e}")
+            return ctk.CTkFrame(parent)
+    
+    def determine_enhanced_winner(self, data1, data2, hero1_mapping, hero2_mapping):
+        """Determine winner with enhanced hero-based analysis"""
+        try:
+            temp1, temp2 = data1['main']['temp'], data2['main']['temp']
+            power1, power2 = hero1_mapping['power_level'], hero2_mapping['power_level']
+            
+            # Multi-factor analysis
+            ideal_temp = 72
+            temp_score1 = 100 - abs(temp1 - ideal_temp)
+            temp_score2 = 100 - abs(temp2 - ideal_temp)
+            
+            # Combine temperature and hero power
+            total_score1 = (temp_score1 * 0.6) + (power1 * 0.4)
+            total_score2 = (temp_score2 * 0.6) + (power2 * 0.4)
+            
+            if total_score1 > total_score2:
+                return {
+                    'name': f"{data1['name']} ({hero1_mapping['hero']})",
+                    'reason': f"Superior weather conditions and {hero1_mapping['hero']} power dominance!"
+                }
+            elif total_score2 > total_score1:
+                return {
+                    'name': f"{data2['name']} ({hero2_mapping['hero']})",
+                    'reason': f"Optimal climate control with {hero2_mapping['hero']} tactical advantage!"
+                }
+            else:
+                return {
+                    'name': "EPIC TIE",
+                    'reason': "Both cities demonstrate equal heroic weather mastery!"
+                }
+        except Exception as e:
+            print(f"Error determining winner: {e}")
+            return {
+                'name': "BATTLE INCONCLUSIVE",
+                'reason': "Unable to determine winner due to data analysis error"
+            }
+    
+    def update_theme(self, theme_data):
+        """Update comparison panel theme"""
+        try:
+            self.theme_data = theme_data
+        except Exception as e:
+            print(f"Error updating comparison theme: {e}")
+
+
+class EnhancedHeaderBar(ctk.CTkFrame):
+    """Enhanced header with glassmorphism and animations"""
+    
+    def __init__(self, parent, app):
+        super().__init__(parent, height=140, corner_radius=0)
+        
+        try:
+            self.app = app
+            self.configure(fg_color=self.app.theme_data["background"])
+            
+            # Use ShieldGlassFrame as background
+            self.glass_bg = ShieldGlassFrame(
+                self,
+                blur_strength="medium",
+                fg_color="transparent"
+            )
+            self.glass_bg.pack(fill="both", expand=True, padx=5, pady=5)
+            
+            # Character Logo with enhanced styling
+            self.logo_frame = ctk.CTkFrame(
+                self.glass_bg.inner_frame,
+                width=100,
+                height=100,
+                corner_radius=50,
+                fg_color=self.app.theme_data["primary"],
+                border_width=4,
+                border_color=self.app.theme_data["secondary"]
+            )
+            self.logo_frame.pack(side="left", padx=20, pady=20)
+            self.logo_frame.pack_propagate(False)
+            
+            # Character symbol with glow effect
+            self.logo_text = ctk.CTkLabel(
+                self.logo_frame,
+                text=self.app.theme_data["symbol"],
+                font=("Arial", 28, "bold"),
+                text_color=self.app.theme_data["text_primary"]
+            )
+            self.logo_text.pack(expand=True)
+            
+            # Enhanced character info section
+            self.info_frame = ctk.CTkFrame(self.glass_bg.inner_frame, fg_color="transparent")
+            self.info_frame.pack(side="left", padx=20, expand=True, fill="both")
+            
+            # Character name with enhanced styling
+            self.character_label = ctk.CTkLabel(
+                self.info_frame,
+                text=f"{self.app.current_theme.upper()} WEATHER CONSOLE",
+                font=("Arial Black", 20, "bold"),
+                text_color=self.app.theme_data["text_accent"]
+            )
+            self.character_label.pack(anchor="w", pady=(15, 5))
+            
+            # Quote with better formatting
+            self.quote_label = ctk.CTkLabel(
+                self.info_frame,
+                text=f'"{self.app.theme_data["quote"]}"',
+                font=("Arial", 12, "italic"),
+                text_color=self.app.theme_data["text_primary"],
                 wraplength=400
             )
-            desc_label.grid(row=1, column=1, sticky="w", padx=10, pady=2)
+            self.quote_label.pack(anchor="w", pady=(0, 5))
             
-            # Comics count
-            comics_count = character.get('comics', {}).get('available', 0)
-            comics_label = MarvelLabel(
-                char_frame,
-                text=f"📚 {comics_count} comics available",
-                font_type='marvel'
+            # Status with power indicator
+            self.status_frame = ctk.CTkFrame(self.info_frame, fg_color="transparent")
+            self.status_frame.pack(anchor="w", fill="x", pady=(5, 0))
+            
+            self.status_label = ctk.CTkLabel(
+                self.status_frame,
+                text="⚡ All systems operational • Weather monitoring active",
+                font=("Arial", 11, "bold"),
+                text_color=MarvelColors.TEXT_SUCCESS
             )
-            comics_label.grid(row=2, column=1, sticky="w", padx=10, pady=(0, 10))
+            self.status_label.pack(side="left")
             
-            # View comics button
-            if comics_count > 0:
-                comics_btn = MarvelButton(
-                    char_frame,
-                    text="VIEW COMICS",
-                    width=120,
-                    command=lambda char_id=character['id'], name=character['name']: self.view_character_comics(char_id, name)
+            # Power level indicator
+            self.power_indicator = PowerLevelIndicator(
+                self.status_frame,
+                power_level=95,
+                hero_name=self.app.current_theme,
+                width=150,
+                height=25
+            )
+            self.power_indicator.pack(side="left", padx=(20, 0))
+            
+            # Enhanced theme switcher section
+            self.theme_switcher_frame = ctk.CTkFrame(self.glass_bg.inner_frame, fg_color="transparent")
+            self.theme_switcher_frame.pack(side="right", padx=20, pady=15)
+            
+            # Theme switcher with glass effect
+            theme_glass_frame = ShieldGlassFrame(
+                self.theme_switcher_frame,
+                blur_strength="light",
+                width=200,
+                height=100
+            )
+            theme_glass_frame.pack(fill="both", expand=True)
+            
+            # Theme switcher label
+            theme_label = ctk.CTkLabel(
+                theme_glass_frame.inner_frame,
+                text="🎭 CHARACTER PROTOCOL:",
+                font=("Arial", 10, "bold"),
+                text_color=MarvelColors.TEXT_SECONDARY
+            )
+            theme_label.pack(pady=(10, 5))
+            
+            # Enhanced dropdown menu
+            self.theme_dropdown = ctk.CTkOptionMenu(
+                theme_glass_frame.inner_frame,
+                values=list(WeatherHeroMapping.THEMES.keys()),
+                command=self.on_theme_change,
+                fg_color=self.app.theme_data["primary"],
+                button_color=self.app.theme_data["secondary"],
+                button_hover_color=self.app.theme_data["accent"],
+                dropdown_fg_color=self.app.theme_data["background"],
+                dropdown_hover_color=self.app.theme_data["primary"],
+                dropdown_text_color=self.app.theme_data["text_primary"],
+                text_color=self.app.theme_data["text_primary"],
+                font=("Arial", 11, "bold"),
+                width=160
+            )
+            self.theme_dropdown.set(self.app.current_theme)
+            self.theme_dropdown.pack(pady=(0, 5))
+            
+            # Arc Reactor power button
+            self.power_button = ArcReactorButton(
+                theme_glass_frame.inner_frame,
+                power_level=95,
+                text="⚡",
+                width=50,
+                height=50,
+                command=self.toggle_power_mode
+            )
+            self.power_button.pack(pady=(5, 10))
+            
+        except Exception as e:
+            print(f"Error initializing EnhancedHeaderBar: {e}")
+    
+    def on_theme_change(self, selected_theme):
+        """Handle theme change from dropdown"""
+        try:
+            self.app.switch_theme(selected_theme)
+            # Update power indicator
+            self.power_indicator.update_power_level(95, selected_theme)
+            self.power_button.update_power_level(95)
+        except Exception as e:
+            print(f"Error changing theme: {e}")
+    
+    def toggle_power_mode(self):
+        """Toggle between power modes"""
+        try:
+            current_power = self.power_button.power_level
+            new_power = 100 if current_power < 100 else 75
+            self.power_button.update_power_level(new_power)
+            self.power_indicator.update_power_level(new_power, self.app.current_theme)
+        except Exception as e:
+            print(f"Error toggling power mode: {e}")
+    
+    def update_theme(self, theme_data):
+        """Update header with new theme and enhanced effects"""
+        try:
+            # Update frame colors
+            self.configure(fg_color=theme_data["background"])
+            
+            # Update logo with animation
+            self.logo_frame.configure(
+                fg_color=theme_data["primary"],
+                border_color=theme_data["secondary"]
+            )
+            self.logo_text.configure(
+                text=theme_data["symbol"],
+                text_color=theme_data["text_primary"]
+            )
+            
+            # Update text with smooth transitions
+            self.character_label.configure(
+                text=f"{self.app.current_theme.upper()} WEATHER CONSOLE",
+                text_color=theme_data["text_accent"]
+            )
+            self.quote_label.configure(
+                text=f'"{theme_data["quote"]}"',
+                text_color=theme_data["text_primary"]
+            )
+            
+            # Update dropdown
+            self.theme_dropdown.configure(
+                fg_color=theme_data["primary"],
+                button_color=theme_data["secondary"],
+                button_hover_color=theme_data["accent"],
+                dropdown_fg_color=theme_data["background"],
+                dropdown_hover_color=theme_data["primary"]
+            )
+        except Exception as e:
+            print(f"Error updating header theme: {e}")
+
+
+class EnhancedMarvelTabView(ctk.CTkTabview):
+    """Enhanced tab view with glassmorphism and animations"""
+    
+    def __init__(self, parent, api_key=None, app=None):
+        try:
+            self.app = app
+            theme_data = app.theme_data if app else WeatherHeroMapping.THEMES["Iron Man"]
+            
+            # Initialize with enhanced styling
+            super().__init__(
+                parent,
+                fg_color=theme_data["background"],
+                segmented_button_fg_color=theme_data["primary"],
+                segmented_button_selected_color=theme_data["accent"],
+                segmented_button_selected_hover_color=theme_data["secondary"],
+                segmented_button_unselected_color=theme_data["primary"],
+                segmented_button_unselected_hover_color=theme_data["accent"],
+                text_color=theme_data["text_primary"],
+                border_width=3,
+                border_color=theme_data["secondary"],
+                corner_radius=20
+            )
+            
+            self.api_key = api_key
+            
+            # Create enhanced tabs with icons
+            self.add(f"{theme_data['symbol']} Command Center")
+            self.add("🌩️ Weather Intel")
+            self.add("📊 Data Analysis")
+            self.add("🎯 Mission Control")
+            self.add("⚙️ System Status")
+            
+            # Set default tab
+            self.set(f"{theme_data['symbol']} Command Center")
+            
+            # Populate tabs with enhanced components
+            self.create_enhanced_dashboard_tab()
+            self.create_enhanced_weather_tab()
+            self.create_enhanced_analytics_tab()
+            
+        except Exception as e:
+            print(f"Error initializing EnhancedMarvelTabView: {e}")
+    
+    def create_enhanced_dashboard_tab(self):
+        """Create enhanced dashboard with glassmorphism cards"""
+        try:
+            dashboard_tab = None
+            for tab_name in self._tab_dict.keys():
+                if "Command Center" in tab_name or "Dashboard" in tab_name:
+                    dashboard_tab = self.tab(tab_name)
+                    break
+            
+            if not dashboard_tab:
+                return
+            
+            # Clear existing content
+            for widget in dashboard_tab.winfo_children():
+                widget.destroy()
+            
+            # Enhanced hero grid with glass background
+            self.hero_grid = ShieldGlassFrame(
+                dashboard_tab, 
+                blur_strength="light",
+                fg_color="transparent"
+            )
+            self.hero_grid.pack(fill="both", expand=True, padx=20, pady=20)
+            
+            # Create enhanced character-themed weather cards
+            if self.app.current_theme == "Iron Man":
+                heroes = ["Iron Man", "War Machine", "Pepper Potts", "FRIDAY"]
+                cities = ["Malibu", "New York", "Los Angeles", "Monaco"]
+            elif self.app.current_theme == "Loki":
+                heroes = ["Loki", "Asgard", "Frost Giants", "Midgard"]
+                cities = ["Oslo", "Reykjavik", "Anchorage", "New York"]
+            elif self.app.current_theme == "Spiderman":
+                heroes = ["Spider-Man", "Aunt May", "Daily Bugle", "Oscorp"]
+                cities = ["New York", "Queens", "Manhattan", "Brooklyn"]
+            else:  # Doctor Strange
+                heroes = ["Strange", "Wong", "Sanctum", "Kamar-Taj"]
+                cities = ["New York", "Hong Kong", "London", "Nepal"]
+            
+            # Create cards with enhanced styling
+            for i, (hero, city) in enumerate(zip(heroes, cities)):
+                card = EnhancedWeatherCard(
+                    self.hero_grid.inner_frame, 
+                    hero, 
+                    city, 
+                    self.api_key, 
+                    self.app.theme_data
                 )
-                comics_btn.grid(row=0, column=2, rowspan=3, padx=10, pady=10)
+                card.grid(row=i//2, column=i%2, padx=15, pady=15, sticky="nsew")
+            
+            # Configure grid weights
+            self.hero_grid.inner_frame.grid_rowconfigure(0, weight=1)
+            self.hero_grid.inner_frame.grid_rowconfigure(1, weight=1)
+            self.hero_grid.inner_frame.grid_columnconfigure(0, weight=1)
+            self.hero_grid.inner_frame.grid_columnconfigure(1, weight=1)
+            
+        except Exception as e:
+            print(f"Error creating dashboard tab: {e}")
     
-    def view_character_comics(self, character_id, character_name):
-        """View comics for a specific character"""
-        self.show_loading(f"Loading comics for {character_name}...")
-        
-        def fetch_comics():
-            try:
-                results = self.marvel_api.get_character_comics(character_id)
-                self.root.after(0, lambda: self.display_character_comics(results, character_name))
-            except Exception as e:
-                self.root.after(0, lambda: self.show_error(f"Failed to load comics: {str(e)}"))
-        
-        threading.Thread(target=fetch_comics, daemon=True).start()
+    def create_enhanced_weather_tab(self):
+        """Create enhanced weather tab with animations"""
+        try:
+            weather = self.tab("🌩️ Weather Intel")
+            
+            # Clear existing content
+            for widget in weather.winfo_children():
+                widget.destroy()
+            
+            # Enhanced weather display with glassmorphism
+            self.weather_display = EnhancedWeatherDisplayPanel(weather, self.api_key, self.app.theme_data, self.app)
+            self.weather_display.pack(fill="both", expand=True, padx=20, pady=20)
+            
+        except Exception as e:
+            print(f"Error creating weather tab: {e}")
     
-    def display_character_comics(self, results, character_name):
-        """Display character comics"""
-        for widget in self.results_frame.winfo_children():
-            widget.destroy()
-        
-        # Back button
-        back_btn = MarvelButton(
-            self.results_frame,
-            text="⬅️ BACK TO SEARCH",
-            command=self.show_placeholder
-        )
-        back_btn.grid(row=0, column=0, sticky="w", padx=10, pady=10)
-        
-        # Title
-        title = MarvelLabel(
-            self.results_frame,
-            text=f"📚 {character_name} Comics",
-            font_type='marvel_large'
-        )
-        title.grid(row=1, column=0, sticky="w", padx=10, pady=(0, 10))
-        
-        comics = results.get('data', {}).get('results', [])
-        
-        if not comics:
-            no_comics = MarvelLabel(
-                self.results_frame,
-                text="No comics found for this character.",
-                font_type='marvel'
+    def create_enhanced_analytics_tab(self):
+        """Create enhanced analytics tab"""
+        try:
+            analytics = self.tab("📊 Data Analysis")
+            
+            # Clear existing content
+            for widget in analytics.winfo_children():
+                widget.destroy()
+            
+            # Enhanced comparison panel
+            self.comparison_panel = EnhancedWeatherComparisonPanel(analytics, self.api_key, self.app.theme_data)
+            self.comparison_panel.pack(fill="both", expand=True, padx=20, pady=20)
+            
+        except Exception as e:
+            print(f"Error creating analytics tab: {e}")
+    
+    def update_theme(self, theme_data):
+        """Update tab view theme with smooth transitions"""
+        try:
+            # Update tab styling
+            self.configure(
+                fg_color=theme_data["background"],
+                segmented_button_fg_color=theme_data["primary"],
+                segmented_button_selected_color=theme_data["accent"],
+                segmented_button_selected_hover_color=theme_data["secondary"],
+                segmented_button_unselected_color=theme_data["primary"],
+                segmented_button_unselected_hover_color=theme_data["accent"],
+                text_color=theme_data["text_primary"],
+                border_color=theme_data["secondary"]
             )
-            no_comics.grid(row=2, column=0, pady=20)
-            return
-        
-        # Display comics
-        for i, comic in enumerate(comics):
-            comic_frame = ctk.CTkFrame(self.results_frame, fg_color=MARVEL_COLORS['background'])
-            comic_frame.grid(row=i+2, column=0, sticky="ew", padx=10, pady=5)
-            comic_frame.grid_columnconfigure(1, weight=1)
             
-            # Comic image placeholder
-            img_frame = ctk.CTkFrame(comic_frame, width=60, height=80, fg_color=MARVEL_COLORS['accent'])
-            img_frame.grid(row=0, column=0, rowspan=2, padx=10, pady=10, sticky="nw")
-            img_frame.grid_propagate(False)
-            
-            MarvelLabel(img_frame, text="📖", font_type='marvel_large').place(relx=0.5, rely=0.5, anchor="center")
-            
-            # Comic title
-            title_label = MarvelLabel(comic_frame, text=comic['title'], font_type='marvel_bold')
-            title_label.grid(row=0, column=1, sticky="w", padx=10, pady=(10, 0))
-            
-            # Comic details
-            details = []
-            if comic.get('issueNumber'):
-                details.append(f"Issue #{comic['issueNumber']}")
-            if comic.get('pageCount'):
-                details.append(f"{comic['pageCount']} pages")
-            
-            if details:
-                details_text = " • ".join(details)
-                details_label = MarvelLabel(comic_frame, text=details_text, font_type='marvel')
-                details_label.grid(row=1, column=1, sticky="w", padx=10, pady=(0, 10))
-    
-    def show_error(self, error_msg):
-        """Show error message"""
-        for widget in self.results_frame.winfo_children():
-            widget.destroy()
-        
-        error_label = MarvelLabel(
-            self.results_frame,
-            text=f"❌ {error_msg}",
-            text_color=MARVEL_COLORS['error']
-        )
-        error_label.grid(row=0, column=0, pady=50)
-
-class DataVisualizationWidget(ShieldGlassFrame):
-    """Data visualization widget with charts"""
-    
-    def __init__(self, parent, weather_api: WeatherAPI):
-        super().__init__(parent, blur_strength="light")
-        self.weather_api = weather_api
-        self.setup_ui()
-    
-    def setup_ui(self):
-        """Setup visualization widget UI"""
-        self.grid_columnconfigure(0, weight=1)
-        
-        # Title
-        title = MarvelLabel(self, text="📊 DATA VISUALIZATION CENTER", font_type='marvel_large')
-        title.grid(row=0, column=0, pady=(10, 20), sticky="ew")
-        
-        # Controls frame
-        controls_frame = ctk.CTkFrame(self, fg_color="transparent")
-        controls_frame.grid(row=1, column=0, sticky="ew", padx=10, pady=5)
-        controls_frame.grid_columnconfigure(0, weight=1)
-        
-        self.viz_city_entry = MarvelEntry(controls_frame, placeholder_text="Enter city for forecast chart...")
-        self.viz_city_entry.grid(row=0, column=0, sticky="ew", padx=(0, 10))
-        self.viz_city_entry.bind("<Return>", lambda e: self.create_forecast_chart())
-        
-        chart_btn = MarvelButton(controls_frame, text="📈 CREATE CHART", command=self.create_forecast_chart)
-        chart_btn.grid(row=0, column=1)
-        
-        # Chart frame
-        self.chart_frame = ctk.CTkFrame(self, fg_color=MARVEL_COLORS['surface'], height=400)
-        self.chart_frame.grid(row=2, column=0, sticky="ew", padx=10, pady=10)
-        self.chart_frame.grid_propagate(False)
-        
-        # Show placeholder
-        self.show_chart_placeholder()
-    
-    def show_chart_placeholder(self):
-        """Show chart placeholder"""
-        for widget in self.chart_frame.winfo_children():
-            widget.destroy()
-        
-        placeholder = MarvelLabel(
-            self.chart_frame,
-            text="📊 Enter a city name above to generate weather forecast charts!",
-            font_type='marvel'
-        )
-        placeholder.place(relx=0.5, rely=0.5, anchor="center")
-    
-    def create_forecast_chart(self):
-        """Create weather forecast chart"""
-        city = self.viz_city_entry.get().strip()
-        if not city:
-            messagebox.showwarning("Input Required", "Please enter a city name!")
-            return
-        
-        # Show loading
-        for widget in self.chart_frame.winfo_children():
-            widget.destroy()
-        
-        loading_label = MarvelLabel(self.chart_frame, text="⚡ Generating chart...", font_type='marvel')
-        loading_label.place(relx=0.5, rely=0.5, anchor="center")
-        
-        def fetch_and_chart():
+            # Update tab names with new symbol
             try:
-                forecast_data = self.weather_api.get_forecast(city)
-                self.root.after(0, lambda: self.display_forecast_chart(forecast_data, city))
-            except Exception as e:
-                self.root.after(0, lambda: self.show_chart_error(f"Chart generation failed: {str(e)}"))
-        
-        threading.Thread(target=fetch_and_chart, daemon=True).start()
-    
-    def display_forecast_chart(self, forecast_data, city):
-        """Display forecast chart"""
-        for widget in self.chart_frame.winfo_children():
-            widget.destroy()
-        
-        # Extract data for chart
-        forecasts = forecast_data['list'][:16]  # Next 2 days (8 forecasts per day)
-        times = []
-        temperatures = []
-        humidity = []
-        
-        for forecast in forecasts:
-            dt = datetime.fromtimestamp(forecast['dt'])
-            times.append(dt.strftime('%m/%d %H:%M'))
-            temperatures.append(forecast['main']['temp'])
-            humidity.append(forecast['main']['humidity'])
-        
-        # Create matplotlib figure with Marvel styling
-        fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 6), facecolor=MARVEL_COLORS['background'])
-        fig.suptitle(f'Weather Forecast - {city}', color=MARVEL_COLORS['text_primary'], fontsize=14, fontweight='bold')
-        
-        # Temperature chart
-        ax1.plot(times, temperatures, color=MARVEL_COLORS['primary'], linewidth=2, marker='o', markersize=4)
-        ax1.set_title('Temperature (°C)', color=MARVEL_COLORS['text_primary'], fontsize=12)
-        ax1.set_facecolor(MARVEL_COLORS['surface'])
-        ax1.tick_params(colors=MARVEL_COLORS['text_secondary'])
-        ax1.grid(True, alpha=0.3, color=MARVEL_COLORS['text_secondary'])
-        
-        # Humidity chart
-        ax2.bar(times, humidity, color=MARVEL_COLORS['accent'], alpha=0.7)
-        ax2.set_title('Humidity (%)', color=MARVEL_COLORS['text_primary'], fontsize=12)
-        ax2.set_facecolor(MARVEL_COLORS['surface'])
-        ax2.tick_params(colors=MARVEL_COLORS['text_secondary'])
-        ax2.grid(True, alpha=0.3, color=MARVEL_COLORS['text_secondary'])
-        
-        # Style both axes
-        for ax in [ax1, ax2]:
-            ax.spines['bottom'].set_color(MARVEL_COLORS['text_secondary'])
-            ax.spines['top'].set_color(MARVEL_COLORS['text_secondary'])
-            ax.spines['right'].set_color(MARVEL_COLORS['text_secondary'])
-            ax.spines['left'].set_color(MARVEL_COLORS['text_secondary'])
+                for tab_name in list(self._tab_dict.keys()):
+                    if "Command Center" in tab_name or "Dashboard" in tab_name:
+                        old_content = self.tab(tab_name)
+                        self.delete(tab_name)
+                        new_name = f"{theme_data['symbol']} Command Center"
+                        self.add(new_name)
+                        self.set(new_name)
+                        self.create_enhanced_dashboard_tab()
+                        break
+            except:
+                pass
             
-        # Rotate x-axis labels
-        plt.setp(ax1.xaxis.get_majorticklabels(), rotation=45, ha='right')
-        plt.setp(ax2.xaxis.get_majorticklabels(), rotation=45, ha='right')
-        
-        plt.tight_layout()
-        
-        # Embed chart in tkinter
-        canvas = FigureCanvasTkAgg(fig, master=self.chart_frame)
-        canvas.draw()
-        canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
-    
-    def show_chart_error(self, error_msg):
-        """Show chart error"""
-        for widget in self.chart_frame.winfo_children():
-            widget.destroy()
-        
-        error_label = MarvelLabel(
-            self.chart_frame,
-            text=f"❌ {error_msg}",
-            text_color=MARVEL_COLORS['error']
-        )
-        error_label.place(relx=0.5, rely=0.5, anchor="center")
-
-class SettingsWidget(ShieldGlassFrame):
-    """Settings and configuration widget"""
-    
-    def __init__(self, parent, app):
-        super().__init__(parent, blur_strength="light")
-        self.app = app
-        self.setup_ui()
-    
-    def setup_ui(self):
-        """Setup settings UI"""
-        self.grid_columnconfigure(0, weight=1)
-        
-        # Title
-        title = MarvelLabel(self, text="⚙️ CONTROL PANEL", font_type='marvel_large')
-        title.grid(row=0, column=0, pady=(10, 20), sticky="ew")
-        
-        # API Keys section
-        api_frame = ShieldGlassFrame(self, blur_strength="light")
-        api_frame.grid(row=1, column=0, sticky="ew", padx=10, pady=10)
-        api_frame.grid_columnconfigure(1, weight=1)
-        
-        MarvelLabel(api_frame, text="🔑 API Configuration", font_type='marvel_bold').grid(row=0, column=0, columnspan=2, pady=10)
-        
-        # Weather API Key
-        MarvelLabel(api_frame, text="Weather API Key:", font_type='marvel').grid(row=1, column=0, sticky="w", padx=10, pady=5)
-        self.weather_api_entry = MarvelEntry(api_frame, show="*")
-        self.weather_api_entry.grid(row=1, column=1, sticky="ew", padx=10, pady=5)
-        
-        # Marvel API Keys
-        MarvelLabel(api_frame, text="Marvel Public Key:", font_type='marvel').grid(row=2, column=0, sticky="w", padx=10, pady=5)
-        self.marvel_public_entry = MarvelEntry(api_frame)
-        self.marvel_public_entry.grid(row=2, column=1, sticky="ew", padx=10, pady=5)
-        
-        MarvelLabel(api_frame, text="Marvel Private Key:", font_type='marvel').grid(row=3, column=0, sticky="w", padx=10, pady=5)
-        self.marvel_private_entry = MarvelEntry(api_frame, show="*")
-        self.marvel_private_entry.grid(row=3, column=1, sticky="ew", padx=10, pady=5)
-        
-        # Save button
-        save_btn = MarvelButton(api_frame, text="💾 SAVE CONFIG", command=self.save_config)
-        save_btn.grid(row=4, column=0, columnspan=2, pady=20)
-        
-        # Theme section
-        theme_frame = ShieldGlassFrame(self, blur_strength="light")
-        theme_frame.grid(row=2, column=0, sticky="ew", padx=10, pady=10)
-        
-        MarvelLabel(theme_frame, text="🎨 Theme Settings", font_type='marvel_bold').grid(row=0, column=0, pady=10)
-        
-        # Color scheme selector
-        colors_frame = ctk.CTkFrame(theme_frame, fg_color="transparent")
-        colors_frame.grid(row=1, column=0, sticky="ew", padx=10, pady=5)
-        
-        for i, (name, color) in enumerate([("Primary", MARVEL_COLORS['primary']), ("Secondary", MARVEL_COLORS['secondary']), ("Accent", MARVEL_COLORS['accent'])]):
-            color_frame = ctk.CTkFrame(colors_frame, fg_color=color, width=50, height=30)
-            color_frame.grid(row=0, column=i, padx=5)
-            color_frame.grid_propagate(False)
+            # Update existing tab contents
+            self.update_dashboard_theme(theme_data)
+            self.update_weather_theme(theme_data)
+            self.update_analytics_theme(theme_data)
             
-            MarvelLabel(colors_frame, text=name, font_type='marvel').grid(row=1, column=i, padx=5, pady=2)
-        
-        # About section
-        about_frame = ShieldGlassFrame(self, blur_strength="light")
-        about_frame.grid(row=3, column=0, sticky="ew", padx=10, pady=10)
-        
-        MarvelLabel(about_frame, text="ℹ️ About", font_type='marvel_bold').grid(row=0, column=0, pady=(10, 5))
-        
-        about_text = """Marvel Weather Dashboard v2.0
-        Powered by OpenWeatherMap & Marvel APIs
-        Built with CustomTkinter & Python
-        
-        Features:
-        • Real-time weather data
-        • City comparisons
-        • Marvel character database
-        • Data visualizations
-        • Glass morphism UI"""
-        
-        MarvelLabel(about_frame, text=about_text, font_type='marvel', justify="left").grid(row=1, column=0, padx=10, pady=(0, 10))
+        except Exception as e:
+            print(f"Error updating tab theme: {e}")
     
-    def save_config(self):
-        """Save configuration (placeholder)"""
-        messagebox.showinfo("Configuration", "Configuration saved! (Feature in development)")
+    def update_dashboard_theme(self, theme_data):
+        """Update dashboard tab theme"""
+        try:
+            if hasattr(self, 'hero_grid'):
+                for child in self.hero_grid.inner_frame.winfo_children():
+                    if hasattr(child, 'update_theme'):
+                        child.update_theme(theme_data)
+        except Exception as e:
+            print(f"Error updating dashboard theme: {e}")
+    
+    def update_weather_theme(self, theme_data):
+        """Update weather tab theme"""
+        try:
+            if hasattr(self, 'weather_display'):
+                self.weather_display.update_theme(theme_data)
+        except Exception as e:
+            print(f"Error updating weather theme: {e}")
+    
+    def update_analytics_theme(self, theme_data):
+        """Update analytics tab theme"""
+        try:
+            if hasattr(self, 'comparison_panel'):
+                self.comparison_panel.update_theme(theme_data)
+        except Exception as e:
+            print(f"Error updating analytics theme: {e}")
 
-class EnhancedHeaderBar(ShieldGlassFrame):
-    """Enhanced header bar with navigation"""
-    
-    def __init__(self, parent, app):
-        super().__init__(parent, blur_strength="medium")
-        self.app = app
-        self.setup_ui()
-    
-    def setup_ui(self):
-        """Setup header UI"""
-        self.grid_columnconfigure(1, weight=1)
-        
-        # Logo/Title section
-        logo_frame = ctk.CTkFrame(self, fg_color="transparent")
-        logo_frame.grid(row=0, column=0, sticky="w", padx=20, pady=10)
-        
-        MarvelLabel(logo_frame, text="🦸‍♂️", font_type='marvel_xl').grid(row=0, column=0, padx=(0, 10))
-        MarvelLabel(logo_frame, text="MARVEL WEATHER\nDASHBOARD", font_type='marvel_large').grid(row=0, column=1)
-        
-        # Navigation buttons
-        nav_frame = ctk.CTkFrame(self, fg_color="transparent")
-        nav_frame.grid(row=0, column=1, sticky="e", padx=20, pady=10)
-        
-        nav_buttons = [
-            ("🌤️ Weather", lambda: self.app.show_tab("weather")),
-            ("🦸‍♂️ Characters", lambda: self.app.show_tab("characters")),
-            ("📊 Charts", lambda: self.app.show_tab("charts")),
-            ("🎯 Mission Control", lambda: self.app.show_tab("mission")),
-            ("🎬 MCU Timeline", lambda: self.app.show_tab("mcu")),
-            ("⚙️ Settings", lambda: self.app.show_tab("settings"))
-        ]
-        
-        for i, (text, command) in enumerate(nav_buttons):
-            btn = MarvelButton(nav_frame, text=text, command=command, width=120)
-            btn.grid(row=0, column=i, padx=5)
-        
-        # Status indicator
-        self.status_label = MarvelLabel(self, text="🟢 Ready", font_type='marvel')
-        self.status_label.grid(row=0, column=2, sticky="e", padx=20, pady=10)
-    
-    def update_status(self, message, status_type="info"):
-        """Update status message"""
-        status_icons = {"info": "🟢", "loading": "🔄", "error": "🔴", "warning": "🟡"}
-        icon = status_icons.get(status_type, "🟢")
-        self.status_label.configure(text=f"{icon} {message}")
 
-class EnhancedMarvelDashboardApp:
-    """Main application class"""
+class MarvelGradientFrame(ctk.CTkFrame):
+    """Advanced gradient frame with animated effects"""
     
-    def __init__(self, api_key: str = None, marvel_public: str = None, marvel_private: str = None):
-        # Set dark theme
-        ctk.set_appearance_mode("dark")
-        ctk.set_default_color_theme("blue")
+    def __init__(self, parent, colors=None, **kwargs):
+        super().__init__(parent, **kwargs)
         
-        # Initialize APIs
-        self.weather_api = WeatherAPI(api_key) if api_key else None
-        self.marvel_api = MarvelAPI(marvel_public, marvel_private) if marvel_public and marvel_private else None
+        try:
+            if colors is None:
+                colors = [MarvelColors.MARVEL_BLACK, MarvelColors.MARVEL_DARK_RED]
+            
+            self.colors = colors
+            self.configure(fg_color=colors[0])
+            
+            # Add subtle animation effect
+            self.animate_gradient()
+            
+        except Exception as e:
+            print(f"Error initializing MarvelGradientFrame: {e}")
+    
+    def animate_gradient(self):
+        """Subtle gradient animation"""
+        try:
+            # This creates a very subtle shift in the primary color
+            base_color = self.colors[0]
+            # Schedule next animation
+            self.after(5000, self.animate_gradient)
+        except Exception as e:
+            print(f"Error in gradient animation: {e}")
+    
+    def update_gradient(self, colors):
+        """Update gradient colors with smooth transition"""
+        try:
+            self.colors = colors
+            self.configure(fg_color=colors[0])
+        except Exception as e:
+            print(f"Error updating gradient: {e}")
+
+
+class EnhancedMarvelDashboardApp(ctk.CTk):
+    """Enhanced Marvel-themed dashboard with character theme switcher"""
+    
+    def __init__(self, api_key=None):
+        super().__init__()
         
-        # Create main window
-        self.root = ctk.CTk()
-        self.root.title("Marvel Weather Dashboard v2.0")
-        self.root.geometry("1400x900")
-        self.root.configure(fg_color=MARVEL_COLORS['background'])
-        
-        # Store reference for threading
-        for widget_class in [WeatherWidget, MarvelCharacterWidget, DataVisualizationWidget]:
-            widget_class.root = self.root
-        
-        self.current_tab = "weather"
-        self.widgets = {}
-        
-        self.create_marvel_ui()
+        try:
+            # Store API key
+            self.api_key = api_key or self.get_api_key()
+            
+            # Initialize theme system
+            self.current_theme = "Iron Man"  # Default to Iron Man theme
+            self.theme_data = WeatherHeroMapping.THEMES[self.current_theme]
+            
+            # Configure Marvel theme
+            self.title("MARVEL Weather Console - Character Edition")
+            self.geometry("1280x800")
+            self.configure(bg="black")
+            
+            # Initialize theme and UI
+            self.setup_marvel_theme()
+            self.create_marvel_ui()
+            self.apply_theme()
+            
+        except Exception as e:
+            print(f"Error initializing app: {e}")
+            messagebox.showerror("Error", f"Failed to initialize application: {e}")
+    
+    def get_api_key(self):
+        """Prompt user for API key if not provided"""
+        try:
+            dialog = ctk.CTkInputDialog(
+                text="Enter your OpenWeatherMap API Key:",
+                title="API Key Required"
+            )
+            api_key = dialog.get_input()
+            if not api_key:
+                messagebox.showwarning("Warning", "Weather features will be limited without an API key")
+                return None
+            return api_key
+        except Exception as e:
+            print(f"Error getting API key: {e}")
+            return None
+    
+    def setup_marvel_theme(self):
+        """Configure the Marvel visual theme"""
+        try:
+            ctk.set_appearance_mode("dark")
+            
+            # Create custom font configurations
+            try:
+                self.marvel_font = tkfont.Font(family="Marvel", size=14)
+                self.title_font = ("Marvel", 24, "bold")
+                self.subtitle_font = ("Marvel", 16)
+                self.body_font = ("Helvetica", 12)
+            except:
+                # Fallback fonts if Marvel font not loaded
+                self.title_font = ("Arial Black", 24, "bold")
+                self.subtitle_font = ("Arial", 16, "bold")
+                self.body_font = ("Arial", 12)
+                
+        except Exception as e:
+            print(f"Error setting up theme: {e}")
     
     def create_marvel_ui(self):
-        """Create the enhanced Marvel-themed UI"""
-        # Main container
-        self.main_container = ctk.CTkFrame(self.root, fg_color="transparent")
-        self.main_container.pack(fill="both", expand=True, padx=10, pady=10)
-        self.main_container.grid_columnconfigure(0, weight=1)
-        self.main_container.grid_rowconfigure(1, weight=1)
-        
-        # Header
-        self.header = EnhancedHeaderBar(self.main_container, self)
-        self.header.grid(row=0, column=0, sticky="ew", pady=(0, 10))
-        
-        # Content area
-        self.content_frame = ctk.CTkFrame(self.main_container, fg_color="transparent")
-        self.content_frame.grid(row=1, column=0, sticky="nsew")
-        self.content_frame.grid_columnconfigure(0, weight=1)
-        self.content_frame.grid_rowconfigure(0, weight=1)
-        
-        # Create widgets
-        self.create_widgets()
-        
-        # Show initial tab
-        self.show_tab("weather")
-    
-    def create_widgets(self):
-        """Create all dashboard widgets"""
-        if self.weather_api:
-            self.widgets['weather'] = WeatherWidget(self.content_frame, self.weather_api)
-            self.widgets['charts'] = DataVisualizationWidget(self.content_frame, self.weather_api)
-            self.widgets['mission'] = MissionControlWidget(self.content_frame, self.weather_api)
-        
-        if self.marvel_api:
-            self.widgets['characters'] = MarvelCharacterWidget(self.content_frame, self.marvel_api)
-        
-        self.widgets['mcu'] = MCUTimelineWidget(self.content_frame)
-        self.widgets['settings'] = SettingsWidget(self.content_frame, self)
-        
-        # Initially hide all widgets
-        for widget in self.widgets.values():
-            widget.grid_remove()
-    
-    def show_tab(self, tab_name):
-        """Show specific tab"""
-        # Hide all widgets
-        for widget in self.widgets.values():
-            widget.grid_remove()
-        
-        # Show selected widget
-        if tab_name in self.widgets:
-            self.widgets[tab_name].grid(row=0, column=0, sticky="nsew", padx=10, pady=10)
-            self.current_tab = tab_name
-            
-            # Update status
-            tab_names = {
-                "weather": "Weather Center Active",
-                "characters": "Character Database Active",
-                "charts": "Data Visualization Active",
-                "mission": "Mission Control Active",
-                "mcu": "MCU Timeline Active",
-                "settings": "Control Panel Active"
-            }
-            self.header.update_status(tab_names.get(tab_name, "Ready"))
-        else:
-            # Show message for unavailable features
-            unavailable_frame = ctk.CTkFrame(self.content_frame, fg_color=MARVEL_COLORS['surface'])
-            unavailable_frame.grid(row=0, column=0, sticky="nsew", padx=10, pady=10)
-            
-            if tab_name == "weather" and not self.weather_api:
-                message = "🌤️ Weather features require a valid OpenWeatherMap API key.\nPlease configure it in Settings."
-            elif tab_name == "characters" and not self.marvel_api:
-                message = "🦸‍♂️ Marvel features require valid Marvel API keys.\nPlease configure them in Settings."
-            elif tab_name == "mission" and not self.weather_api:
-                message = "🎯 Mission Control requires a valid OpenWeatherMap API key.\nPlease configure it in Settings."
-            else:
-                message = f"📋 {tab_name.title()} feature coming soon!"
-            
-            MarvelLabel(unavailable_frame, text=message, font_type='marvel_large').place(relx=0.5, rely=0.5, anchor="center")
-    
-    def run(self):
-        """Start the application"""
+        """Build the complete Marvel UI structure with enhanced components"""
         try:
-            print("🦸‍♂️ Marvel Weather Dashboard v2.0 Starting...")
-            print("🎨 Marvel font loaded successfully!" if font_manager.fonts else "⚠️ Using fallback fonts")
-            self.root.mainloop()
+            # Main container with advanced gradient background
+            self.main_container = MarvelGradientFrame(
+                self,
+                colors=self.theme_data["gradient"],
+                corner_radius=0
+            )
+            self.main_container.pack(fill="both", expand=True)
+            
+            # Enhanced header with glassmorphism
+            self.header = EnhancedHeaderBar(self.main_container, self)
+            self.header.pack(fill="x", pady=(0, 10))
+            
+            # Create enhanced tabbed interface
+            self.tabs = EnhancedMarvelTabView(self.main_container, self.api_key, self)
+            self.tabs.pack(fill="both", expand=True, padx=20, pady=(0, 20))
+            
         except Exception as e:
-            print(f"❌ Application error: {e}")
-            messagebox.showerror("Application Error", f"An error occurred: {str(e)}")
+            print(f"Error creating UI: {e}")
+    
+    def switch_theme(self, character_name):
+        """Switch to a different character theme"""
+        try:
+            if character_name in WeatherHeroMapping.THEMES:
+                self.current_theme = character_name
+                self.theme_data = WeatherHeroMapping.THEMES[character_name]
+                self.apply_theme()
+        except Exception as e:
+            print(f"Error switching theme: {e}")
+    
+    def apply_theme(self):
+        """Apply the current theme to all UI elements with enhanced effects"""
+        try:
+            # Update main container gradient
+            if hasattr(self, 'main_container'):
+                self.main_container.update_gradient(self.theme_data["gradient"])
+            
+            # Update header theme
+            if hasattr(self, 'header'):
+                self.header.update_theme(self.theme_data)
+            
+            # Update tabs theme
+            if hasattr(self, 'tabs'):
+                self.tabs.update_theme(self.theme_data)
+                
+        except Exception as e:
+            print(f"Error applying theme: {e}")
+    
+    def apply_weather_theme(self, weather_condition):
+        """Apply weather-specific theme enhancements"""
+        try:
+            hero_mapping = WeatherHeroMapping.get_hero_for_weather(weather_condition)
+            
+            # Optionally auto-switch theme based on weather
+            if WeatherHeroMapping.should_auto_switch_theme(weather_condition):
+                suggested_theme = hero_mapping["theme_override"]
+                if suggested_theme != self.current_theme:
+                    # Show notification about suggested theme
+                    self.show_weather_theme_suggestion(suggested_theme, hero_mapping)
+        except Exception as e:
+            print(f"Error applying weather theme: {e}")
+    
+    def show_weather_theme_suggestion(self, suggested_theme, hero_mapping):
+        """Show suggestion for weather-appropriate theme"""
+        try:
+            # This could be implemented as a toast notification
+            pass
+        except Exception as e:
+            print(f"Error showing theme suggestion: {e}")
+
 
 def main():
-    """Main function"""
-    # API Keys - Replace with your actual keys
-    API_KEY = "your_openweathermap_api_key_here"  # OpenWeatherMap API key
-    MARVEL_PUBLIC_KEY = "your_marvel_public_key_here"  # Marvel public key
-    MARVEL_PRIVATE_KEY = "your_marvel_private_key_here"  # Marvel private key
-    
-    # Create and run the application
-    app = EnhancedMarvelDashboardApp(
-        api_key=API_KEY,
-        marvel_public=MARVEL_PUBLIC_KEY,
-        marvel_private=MARVEL_PRIVATE_KEY
-    )
-    app.run()
+    """Main function to run the Marvel Weather App"""
+    try:
+        # You can put your API key here or leave it None to be prompted
+        API_KEY = "38ad465f3331442744de69eb8d0c1e95"  # Replace with your actual API key
+        
+        app = EnhancedMarvelDashboardApp(api_key=API_KEY)
+        app.mainloop()
+        
+    except Exception as e:
+        print(f"Error in main: {e}")
+        messagebox.showerror("Critical Error", f"Application failed to start: {e}")
+
 
 if __name__ == "__main__":
     main()
